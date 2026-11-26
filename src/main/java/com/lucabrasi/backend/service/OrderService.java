@@ -1,0 +1,294 @@
+package com.lucabrasi.backend.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lucabrasi.backend.api.dto.StorefrontDtos;
+import com.lucabrasi.backend.domain.CustomerOrder;
+import com.lucabrasi.backend.domain.OrderItem;
+import com.lucabrasi.backend.domain.PaymentEvent;
+import com.lucabrasi.backend.domain.Product;
+import com.lucabrasi.backend.domain.StoreSettings;
+import com.lucabrasi.backend.repository.CustomerOrderRepository;
+import com.lucabrasi.backend.repository.PaymentEventRepository;
+import com.lucabrasi.backend.repository.ProductRepository;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class OrderService {
+
+    private static final List<String> FULFILLMENT_STEPS = List.of(
+            "CONFIRMED", "QUALITY_CHECKED", "PACKED", "SHIPPED", "IN_TRANSIT", "DELIVERED"
+    );
+
+    private final CustomerOrderRepository orderRepository;
+    private final ProductRepository productRepository;
+    private final PaymentEventRepository paymentEventRepository;
+    private final CouponService couponService;
+    private final StoreSettingsService settingsService;
+    private final RazorpayGatewayService razorpayGatewayService;
+    private final ObjectMapper objectMapper;
+
+    public OrderService(
+            CustomerOrderRepository orderRepository,
+            ProductRepository productRepository,
+            PaymentEventRepository paymentEventRepository,
+            CouponService couponService,
+            StoreSettingsService settingsService,
+            RazorpayGatewayService razorpayGatewayService,
+            ObjectMapper objectMapper) {
+        this.orderRepository = orderRepository;
+        this.productRepository = productRepository;
+        this.paymentEventRepository = paymentEventRepository;
+        this.couponService = couponService;
+        this.settingsService = settingsService;
+        this.razorpayGatewayService = razorpayGatewayService;
+        this.objectMapper = objectMapper;
+    }
+
+    @Transactional
+    public StorefrontDtos.CreateOrderResponse createOrder(StorefrontDtos.CreateOrderRequest req) {
+        if (req.items() == null || req.items().isEmpty()) {
+            throw new IllegalArgumentException("Order must contain at least one product item.");
+        }
+
+        StoreSettings settings = settingsService.get();
+        CustomerOrder order = new CustomerOrder();
+        order.setOrderCode("LBI-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        order.setCustomerName(req.customerName().trim());
+        order.setCustomerEmail(req.customerEmail().trim());
+        order.setCustomerPhone(req.customerPhone().trim());
+        order.setShippingAddress(req.shippingAddress().trim());
+        order.setCity(req.city().trim());
+        order.setState(req.state() != null ? req.state().trim() : "");
+        order.setPincode(req.pincode().trim());
+        order.setPaymentMethod(req.paymentMethod() != null ? req.paymentMethod().trim().toUpperCase(Locale.ROOT) : "UPI");
+        order.setPaymentStatus("PENDING");
+        order.setFulfillmentStatus("CONFIRMED");
+
+        long subtotalRupees = 0;
+        for (StorefrontDtos.OrderItemRequest line : req.items()) {
+            if (line.quantity() <= 0 || line.quantity() > 20) {
+                throw new IllegalArgumentException("Item quantity must be between 1 and 20.");
+            }
+            Product product = productRepository.findBySlugIgnoreCase(line.productSlug())
+                    .filter(p -> Boolean.TRUE.equals(p.getActive()))
+                    .orElseThrow(() -> new IllegalArgumentException("Product unavailable: " + line.productSlug()));
+
+            OrderItem item = new OrderItem();
+            item.setOrder(order);
+            item.setProductId(product.getId());
+            item.setProductSku(product.getSkuCode());
+            item.setProductName(product.getName());
+            item.setProductSlug(product.getSlug());
+            item.setProductImage(product.getPrimaryImageUrl());
+            item.setSize(line.size().trim());
+            item.setColour(line.colour().trim());
+            item.setQuantity(line.quantity());
+            item.setUnitPricePaise(product.getPrice() * 100L);
+            item.setMrpPaise(product.getMrp() * 100L);
+            order.getItems().add(item);
+
+            subtotalRupees += (long) product.getPrice() * line.quantity();
+        }
+
+        long discountRupees = 0;
+        if (req.couponCode() != null && !req.couponCode().isBlank()) {
+            CouponService.ValidationResult coupon = couponService.validate(req.couponCode(), (int) subtotalRupees);
+            if (!coupon.valid()) {
+                throw new IllegalArgumentException(coupon.message());
+            }
+            discountRupees = coupon.discountAmountRupees();
+            order.setCouponCode(coupon.code());
+        }
+
+        long netMerchandise = Math.max(0, subtotalRupees - discountRupees);
+        long deliveryRupees = netMerchandise >= settings.getFreeDeliveryThreshold() ? 0 : settings.getFlatDeliveryFee();
+        long totalRupees = netMerchandise + deliveryRupees;
+
+        order.setSubtotalPaise(subtotalRupees * 100L);
+        order.setDiscountPaise(discountRupees * 100L);
+        order.setDeliveryPaise(deliveryRupees * 100L);
+        order.setTotalPaise(totalRupees * 100L);
+
+        boolean paymentConfigured = razorpayGatewayService.isConfigured();
+        String razorpayOrderId = null;
+        if (paymentConfigured) {
+            RazorpayGatewayService.ProviderOrder providerOrder = razorpayGatewayService.createOrder(
+                    order.getTotalPaise(),
+                    order.getOrderCode(),
+                    Map.of("order_code", order.getOrderCode(), "city", order.getCity())
+            );
+            razorpayOrderId = providerOrder.orderId();
+            order.setRazorpayOrderId(razorpayOrderId);
+        }
+
+        CustomerOrder saved = orderRepository.save(order);
+        return new StorefrontDtos.CreateOrderResponse(
+                saved.getOrderCode(),
+                paymentConfigured,
+                paymentConfigured ? razorpayGatewayService.keyId() : null,
+                razorpayOrderId,
+                saved.getTotalPaise(),
+                "INR",
+                saved.getSubtotalRupees(),
+                saved.getDiscountRupees(),
+                saved.getDeliveryRupees(),
+                saved.getTotalRupees(),
+                saved.getCouponCode(),
+                paymentConfigured
+                        ? "Order created. Complete secure payment via Razorpay Checkout."
+                        : "Order " + saved.getOrderCode() + " recorded. Configure Razorpay live keys on the Azure VM to activate instant online checkout."
+        );
+    }
+
+    @Transactional
+    public StorefrontDtos.VerifyPaymentResponse verifyPayment(StorefrontDtos.VerifyPaymentRequest req) {
+        CustomerOrder order = orderRepository.findByRazorpayOrderId(req.razorpayOrderId())
+                .orElseThrow(() -> new IllegalArgumentException("Order not found for Razorpay order ID."));
+
+        boolean sigOk = razorpayGatewayService.verifyCheckoutSignature(
+                req.razorpayOrderId(), req.razorpayPaymentId(), req.razorpaySignature());
+        boolean captured = sigOk && razorpayGatewayService.isPaymentCaptured(
+                req.razorpayPaymentId(), req.razorpayOrderId(), order.getTotalPaise());
+
+        if (!captured) {
+            return new StorefrontDtos.VerifyPaymentResponse(false, order.getOrderCode(), order.getPaymentStatus(),
+                    "Payment signature or capture verification failed.");
+        }
+
+        if (!"PAID".equals(order.getPaymentStatus())) {
+            order.setPaymentStatus("PAID");
+            order.setRazorpayPaymentId(req.razorpayPaymentId());
+            orderRepository.save(order);
+            couponService.incrementUsage(order.getCouponCode());
+        }
+        return new StorefrontDtos.VerifyPaymentResponse(true, order.getOrderCode(), "PAID",
+                "Payment verified & order " + order.getOrderCode() + " confirmed.");
+    }
+
+    @Transactional
+    public boolean processWebhook(String rawPayload, String signatureHeader, String eventIdHeader) {
+        if (!razorpayGatewayService.verifyWebhookSignature(rawPayload, signatureHeader)) {
+            return false;
+        }
+        try {
+            JsonNode root = objectMapper.readTree(rawPayload);
+            String eventType = root.path("event").asText("unknown");
+            JsonNode paymentEntity = root.path("payload").path("payment").path("entity");
+            String rzpOrderId = paymentEntity.path("order_id").asText("");
+            String rzpPaymentId = paymentEntity.path("id").asText("");
+            String eventId = (eventIdHeader != null && !eventIdHeader.isBlank())
+                    ? eventIdHeader
+                    : eventType + ":" + rzpOrderId + ":" + rzpPaymentId;
+
+            if (paymentEventRepository.existsByProviderEventId(eventId)) {
+                return true; // Idempotent replay
+            }
+
+            PaymentEvent evt = new PaymentEvent();
+            evt.setProviderEventId(eventId);
+            evt.setEventType(eventType);
+            evt.setRazorpayOrderId(rzpOrderId);
+            evt.setRazorpayPaymentId(rzpPaymentId);
+            evt.setPayloadJson(rawPayload);
+            paymentEventRepository.save(evt);
+
+            if ("payment.captured".equalsIgnoreCase(eventType) && !rzpOrderId.isBlank()) {
+                orderRepository.findByRazorpayOrderId(rzpOrderId).ifPresent(order -> {
+                    if (!"PAID".equals(order.getPaymentStatus())) {
+                        order.setPaymentStatus("PAID");
+                        order.setRazorpayPaymentId(rzpPaymentId);
+                        orderRepository.save(order);
+                        couponService.incrementUsage(order.getCouponCode());
+                    }
+                });
+            } else if ("payment.failed".equalsIgnoreCase(eventType) && !rzpOrderId.isBlank()) {
+                orderRepository.findByRazorpayOrderId(rzpOrderId).ifPresent(order -> {
+                    if ("PENDING".equals(order.getPaymentStatus())) {
+                        order.setPaymentStatus("FAILED");
+                        orderRepository.save(order);
+                    }
+                });
+            }
+            return true;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public StorefrontDtos.OrderTrackingDto trackOrder(String orderCode, String contact) {
+        CustomerOrder order = orderRepository.findByOrderCodeIgnoreCase(orderCode.trim())
+                .orElseThrow(() -> new IllegalArgumentException("No order found with code: " + orderCode));
+
+        String cleanContact = contact == null ? "" : contact.trim().toLowerCase(Locale.ROOT);
+        boolean contactMatches = cleanContact.isBlank()
+                || order.getCustomerEmail().equalsIgnoreCase(cleanContact)
+                || digitsOnly(order.getCustomerPhone()).endsWith(digitsOnly(cleanContact));
+        if (!contactMatches) {
+            throw new IllegalArgumentException("Contact details do not match this order.");
+        }
+
+        int currentIndex = Math.max(0, FULFILLMENT_STEPS.indexOf(order.getFulfillmentStatus()));
+        List<StorefrontDtos.TrackingMilestoneDto> milestones = List.of(
+                new StorefrontDtos.TrackingMilestoneDto("01", "Order confirmed", "Order recorded and awaiting/verified payment.", currentIndex >= 0),
+                new StorefrontDtos.TrackingMilestoneDto("02", "Quality checked", "Inspected for leather, stitching and sizing in Yamuna Nagar.", currentIndex >= 1),
+                new StorefrontDtos.TrackingMilestoneDto("03", "Packed with care", "Sealed in protective Luca Brasi presentation packaging.", currentIndex >= 2),
+                new StorefrontDtos.TrackingMilestoneDto("04", "Courier handover", "Handed over to our tracked Pan-India courier partner.", currentIndex >= 3),
+                new StorefrontDtos.TrackingMilestoneDto("05", "In transit", "Moving through regional hubs toward " + order.getCity() + ".", currentIndex >= 4),
+                new StorefrontDtos.TrackingMilestoneDto("06", "Delivered", "Delivered to " + order.getCity() + " (" + order.getPincode() + ").", currentIndex >= 5)
+        );
+
+        return new StorefrontDtos.OrderTrackingDto(
+                order.getOrderCode(),
+                order.getCustomerName(),
+                order.getCity(),
+                order.getPincode(),
+                order.getPaymentStatus(),
+                order.getFulfillmentStatus(),
+                order.getTotalRupees(),
+                order.getCourierName(),
+                order.getTrackingNumber(),
+                order.getTrackingUrl(),
+                order.getCreatedAt().toString(),
+                milestones
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<CustomerOrder> listAllOrders() {
+        return orderRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerOrder getOrder(Long id) {
+        return orderRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + id));
+    }
+
+    @Transactional
+    public CustomerOrder updateFulfillment(Long orderId, String paymentStatus, String fulfillmentStatus,
+                                           String courierName, String trackingNumber, String trackingUrl) {
+        CustomerOrder order = getOrder(orderId);
+        if (paymentStatus != null && !paymentStatus.isBlank()) {
+            order.setPaymentStatus(paymentStatus.trim().toUpperCase(Locale.ROOT));
+        }
+        if (fulfillmentStatus != null && !fulfillmentStatus.isBlank()) {
+            order.setFulfillmentStatus(fulfillmentStatus.trim().toUpperCase(Locale.ROOT));
+        }
+        order.setCourierName(courierName != null && !courierName.isBlank() ? courierName.trim() : null);
+        order.setTrackingNumber(trackingNumber != null && !trackingNumber.isBlank() ? trackingNumber.trim() : null);
+        order.setTrackingUrl(trackingUrl != null && !trackingUrl.isBlank() ? trackingUrl.trim() : null);
+        return orderRepository.save(order);
+    }
+
+    private String digitsOnly(String input) {
+        return input == null ? "" : input.replaceAll("\\D", "");
+    }
+}

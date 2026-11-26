@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Partner &amp; Customer Enquiries | Luca Brasi Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <span class="kicker">Dealerships · Distributors · Corporate · Support</span>
+                <h1>Enquiries &amp; Dealership Applications</h1>
+            </div>
+            <div class="inline-form">
+                <a class="btn btn-sm" th:href="@{/admin/enquiries(type='ALL')}">All</a>
+                <a class="btn btn-sm" th:href="@{/admin/enquiries(type='DEALERSHIP')}">Dealership</a>
+                <a class="btn btn-sm" th:href="@{/admin/enquiries(type='DISTRIBUTOR')}">Distributor</a>
+                <a class="btn btn-sm" th:href="@{/admin/enquiries(type='CORPORATE_BULK')}">Corporate</a>
+                <a class="btn btn-sm" th:href="@{/admin/enquiries(type='CONTACT')}">Contact</a>
+                <a class="btn btn-sm" th:href="@{/admin/enquiries(type='CAREER')}">Careers</a>
+            </div>
+        </div>
+
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+
+        <section class="card" th:each="e : ${enquiries}">
+            <div class="card-head">
+                <div>
+                    <span class="badge badge-gold" th:text="${e.enquiryType}"></span>
+                    <span th:if="${e.investmentTier != null and !e.investmentTier.isBlank()}" class="badge badge-ok" th:text="'Tier: ' + ${e.investmentTier}"></span>
+                    <strong style="margin-left:8px; font-size:16px" th:text="${e.name}"></strong>
+                    <span th:if="${e.company != null and !e.company.isBlank()}" style="color:var(--text-muted)" th:text="' · ' + ${e.company}"></span>
+                </div>
+                <span class="badge" th:text="${e.status}"></span>
+            </div>
+            <p style="margin:6px 0; color:var(--text-muted); font-size:13px"
+               th:text="${e.email} + ' · ' + ${e.phone} + (${e.location != null} ? ' · ' + ${e.location} : '') + (${e.interest != null} ? ' · Interest: ' + ${e.interest} : '')"></p>
+            <p style="margin:10px 0 14px" th:text="${e.message}"></p>
+
+            <form th:action="@{'/admin/enquiries/' + ${e.id} + '/status'}" method="post" class="inline-form">
+                <select name="status" style="width:160px">
+                    <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}" th:selected="${e.status == s}"></option>
+                </select>
+                <input type="text" name="internalNotes" style="flex:1; min-width:220px" th:value="${e.internalNotes}" placeholder="Internal follow-up notes..."/>
+                <button type="submit" class="btn btn-primary btn-sm">Update Lead</button>
+            </form>
+        </section>
+
+        <section class="card" th:if="${#lists.isEmpty(enquiries)}">
+            <p style="color:var(--text-muted)">No enquiries logged for this filter yet.</p>
+        </section>
+    </main>
+</div>
+</body>
+</html>

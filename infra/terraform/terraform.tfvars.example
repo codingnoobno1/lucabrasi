@@ -1,0 +1,8 @@
+project_name   = "lucabrasi"
+environment    = "prod"
+location       = "centralindia"
+# Standard_B1ms (1 vCPU, 2 GiB RAM, ~$15/mo) recommended; or Standard_B1s (1 vCPU, 1 GiB RAM, Free-Tier eligible)
+vm_size        = "Standard_B1ms"
+os_disk_type   = "StandardSSD_LRS"
+ssh_public_key = "ssh-ed25519 REPLACE_WITH_YOUR_PUBLIC_KEY tushar@lucabrasi"
+admin_ssh_cidr = "REPLACE_WITH_YOUR_PUBLIC_IP/32"

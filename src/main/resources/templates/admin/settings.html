@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Store Settings | Luca Brasi Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <span class="kicker">Brand Configuration &amp; Runtime Health</span>
+                <h1>Store Settings</h1>
+            </div>
+        </div>
+
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+
+        <section class="card">
+            <h2>Identity, Theme &amp; Delivery Defaults</h2>
+            <form th:action="@{/admin/settings}" method="post" style="display:flex; flex-direction:column; gap:16px">
+                <div class="form-grid">
+                    <label class="field">Brand Name <input type="text" name="brandName" required th:value="${settings.brandName}"/></label>
+                    <label class="field">Official Email <input type="email" name="email" required th:value="${settings.email}"/></label>
+                    <label class="field">WhatsApp Number (digits, e.g. 9198...) <input type="text" name="whatsappNumber" th:value="${settings.whatsappNumber}"/></label>
+                    <label class="field">Customer Care Phone <input type="text" name="supportPhone" th:value="${settings.supportPhone}"/></label>
+                    <label class="field">Support Hours <input type="text" name="supportHours" th:value="${settings.supportHours}"/></label>
+                    <label class="field">Active Storefront Theme
+                        <select name="activeThemeId">
+                            <option th:each="t : ${themes}" th:value="${t}" th:text="${t}" th:selected="${settings.activeThemeId == t}"></option>
+                        </select>
+                    </label>
+                    <label class="field">Free Delivery Threshold (₹) <input type="number" name="freeDeliveryThreshold" min="0" th:value="${settings.freeDeliveryThreshold}"/></label>
+                    <label class="field">Flat Delivery Fee Below Threshold (₹) <input type="number" name="flatDeliveryFee" min="0" th:value="${settings.flatDeliveryFee}"/></label>
+                    <label class="field">Default Promotional Title <input type="text" name="defaultOfferTitle" th:value="${settings.defaultOfferTitle}"/></label>
+                </div>
+                <label class="field">Registered Address <textarea name="address" rows="2" required th:text="${settings.address}"></textarea></label>
+                <div><button type="submit" class="btn btn-primary">Save Settings</button></div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>Infrastructure Diagnostics</h2>
+            <p style="margin:4px 0">On-VM Media Directory: <code th:text="${mediaStorageDir}"></code></p>
+            <p style="margin:4px 0">Razorpay Payment Gateway: <strong th:text="${razorpayConfigured} ? 'CONFIGURED' : 'NOT CONFIGURED (set RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in VM .env)'"></strong></p>
+        </section>
+    </main>
+</div>
+</body>
+</html>

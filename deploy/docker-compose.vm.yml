@@ -1,0 +1,74 @@
+# Production stack tuned for the cheapest Azure Linux VM (Standard_B1ms 2 GiB RAM or Standard_B1s 1 GiB + 2 GiB swap)
+# Hosts PostgreSQL 16 + Spring Boot API + Spring Native Admin UI (/admin) + On-VM Media Store + Caddy Auto-TLS
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lucabrasi
+      POSTGRES_USER: ${DB_USERNAME:-lucabrasi}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - max_connections=40
+    volumes:
+      - /var/lib/lucabrasi/pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-lucabrasi} -d lucabrasi"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  api:
+    image: ${APP_IMAGE:-ghcr.io/codingnoobno1/lucabrasi-backend:latest}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://postgres:5432/lucabrasi
+      DB_USERNAME: ${DB_USERNAME:-lucabrasi}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_MAX_POOL_SIZE: 6
+      APP_MEDIA_STORAGE_DIR: /var/lib/lucabrasi/uploads
+      APP_PUBLIC_BASE_URL: https://${API_DOMAIN:-localhost}
+      APP_STOREFRONT_URL: ${APP_STOREFRONT_URL:-https://lucabrasiinternational.com}
+      APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-https://lucabrasiinternational.com,https://www.lucabrasiinternational.com,http://localhost:3000}
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@lucabrasiinternational.com}
+      APP_ADMIN_NAME: ${APP_ADMIN_NAME:-Luca Brasi Admin}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Set APP_ADMIN_PASSWORD in .env}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+    volumes:
+      - /var/lib/lucabrasi/uploads:/var/lib/lucabrasi/uploads
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      API_DOMAIN: ${API_DOMAIN:-:80}
+      ACME_EMAIL: ${ACME_EMAIL:-lucabrasiinternational@gmail.com}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /var/lib/lucabrasi/caddy_data:/data
+      - /var/lib/lucabrasi/caddy_config:/config

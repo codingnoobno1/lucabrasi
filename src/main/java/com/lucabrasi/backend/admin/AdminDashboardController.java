@@ -1,0 +1,68 @@
+package com.lucabrasi.backend.admin;
+
+import com.lucabrasi.backend.config.AppProperties;
+import com.lucabrasi.backend.repository.CustomerOrderRepository;
+import com.lucabrasi.backend.repository.DealerCouponRepository;
+import com.lucabrasi.backend.repository.EnquiryRepository;
+import com.lucabrasi.backend.repository.ProductRepository;
+import com.lucabrasi.backend.repository.ProductReviewRepository;
+import com.lucabrasi.backend.service.StoreSettingsService;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+@Controller
+@RequestMapping("/admin")
+public class AdminDashboardController {
+
+    private final ProductRepository productRepository;
+    private final CustomerOrderRepository orderRepository;
+    private final DealerCouponRepository couponRepository;
+    private final EnquiryRepository enquiryRepository;
+    private final ProductReviewRepository reviewRepository;
+    private final StoreSettingsService settingsService;
+    private final AppProperties properties;
+
+    public AdminDashboardController(
+            ProductRepository productRepository,
+            CustomerOrderRepository orderRepository,
+            DealerCouponRepository couponRepository,
+            EnquiryRepository enquiryRepository,
+            ProductReviewRepository reviewRepository,
+            StoreSettingsService settingsService,
+            AppProperties properties) {
+        this.productRepository = productRepository;
+        this.orderRepository = orderRepository;
+        this.couponRepository = couponRepository;
+        this.enquiryRepository = enquiryRepository;
+        this.reviewRepository = reviewRepository;
+        this.settingsService = settingsService;
+        this.properties = properties;
+    }
+
+    @GetMapping("/login")
+    public String login() {
+        return "admin/login";
+    }
+
+    @GetMapping({"", "/"})
+    public String dashboard(Model model) {
+        long revenueRupees = orderRepository.sumPaidRevenuePaise() / 100L;
+        model.addAttribute("activePage", "dashboard");
+        model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
+        model.addAttribute("settings", settingsService.get());
+        model.addAttribute("revenueRupees", revenueRupees);
+        model.addAttribute("totalOrders", orderRepository.count());
+        model.addAttribute("paidOrders", orderRepository.countByPaymentStatus("PAID"));
+        model.addAttribute("totalProducts", productRepository.count());
+        model.addAttribute("activeCoupons", couponRepository.countByActiveTrue());
+        model.addAttribute("totalCoupons", couponRepository.count());
+        model.addAttribute("newEnquiries", enquiryRepository.countByStatus("NEW"));
+        model.addAttribute("pendingReviews", reviewRepository.countByApprovedFalse());
+        model.addAttribute("recentOrders", orderRepository.findTop8ByOrderByCreatedAtDesc());
+        model.addAttribute("lowStockProducts", productRepository.findByStockQuantityLessThanEqualOrderByStockQuantityAsc(15));
+        model.addAttribute("razorpayConfigured", properties.getRazorpay().isConfigured());
+        return "admin/dashboard";
+    }
+}

@@ -1,0 +1,193 @@
+package com.lucabrasi.backend.api.dto;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.util.List;
+
+public final class StorefrontDtos {
+
+    private StorefrontDtos() {}
+
+    public record StoreConfigDto(
+            String brandName,
+            String address,
+            String email,
+            String whatsappNumber,
+            String supportPhone,
+            String supportHours,
+            String activeThemeId,
+            int freeDeliveryThreshold,
+            int flatDeliveryFee,
+            String defaultOfferTitle,
+            boolean razorpayConfigured
+    ) {}
+
+    public record CategoryDto(
+            Long id,
+            String slug,
+            String name,
+            String description,
+            int displayOrder,
+            boolean active,
+            boolean comingSoon
+    ) {}
+
+    public record ColourDto(String name, String hex) {}
+
+    public record SpecDto(String label, String value) {}
+
+    public record ProductDto(
+            Long id,
+            String skuCode,
+            String slug,
+            String name,
+            String category,
+            String categorySlug,
+            String description,
+            int mrp,
+            int price,
+            int discountPercent,
+            String offer,
+            String badge,
+            String image,
+            List<String> gallery,
+            String videoUrl,
+            List<String> sizes,
+            List<ColourDto> colours,
+            List<SpecDto> specifications,
+            String material,
+            String care,
+            int stockQuantity,
+            double rating,
+            int reviewCount,
+            boolean featured
+    ) {}
+
+    public record ReviewDto(
+            Long id,
+            String reviewerName,
+            String reviewerCity,
+            int rating,
+            String title,
+            String comment,
+            boolean verifiedPurchase,
+            String createdAt
+    ) {}
+
+    public record ProductDetailDto(
+            ProductDto product,
+            List<ReviewDto> reviews,
+            List<ProductDto> relatedProducts
+    ) {}
+
+    public record CreateReviewRequest(
+            @NotBlank @Size(max = 120) String reviewerName,
+            @Size(max = 100) String reviewerCity,
+            @Min(1) @Max(5) int rating,
+            @Size(max = 160) String title,
+            @NotBlank @Size(min = 5, max = 1500) String comment
+    ) {}
+
+    public record ValidateCouponRequest(
+            @NotBlank String code,
+            @Min(0) int subtotalRupees
+    ) {}
+
+    public record ValidateCouponResponse(
+            boolean valid,
+            String code,
+            String dealerName,
+            int discountPercent,
+            int discountAmountRupees,
+            String message
+    ) {}
+
+    public record OrderItemRequest(
+            @NotBlank String productSlug,
+            @NotBlank String size,
+            @NotBlank String colour,
+            @Min(1) @Max(20) int quantity
+    ) {}
+
+    public record CreateOrderRequest(
+            @NotBlank @Size(max = 150) String customerName,
+            @NotBlank @Email String customerEmail,
+            @NotBlank @Size(min = 8, max = 20) String customerPhone,
+            @NotBlank @Size(min = 5, max = 500) String shippingAddress,
+            @NotBlank @Size(max = 100) String city,
+            @Size(max = 100) String state,
+            @NotBlank @Pattern(regexp = "^[1-9][0-9]{5}$", message = "Enter a valid 6-digit Indian PIN code") String pincode,
+            String paymentMethod,
+            String couponCode,
+            @NotEmpty @Valid List<OrderItemRequest> items
+    ) {}
+
+    public record CreateOrderResponse(
+            String orderCode,
+            boolean paymentConfigured,
+            String keyId,
+            String razorpayOrderId,
+            long amountPaise,
+            String currency,
+            long subtotalRupees,
+            long discountRupees,
+            long deliveryRupees,
+            long totalRupees,
+            String couponCode,
+            String message
+    ) {}
+
+    public record VerifyPaymentRequest(
+            @NotBlank String razorpayOrderId,
+            @NotBlank String razorpayPaymentId,
+            @NotBlank String razorpaySignature
+    ) {}
+
+    public record VerifyPaymentResponse(
+            boolean verified,
+            String orderCode,
+            String paymentStatus,
+            String message
+    ) {}
+
+    public record TrackingMilestoneDto(
+            String number,
+            String title,
+            String detail,
+            boolean completed
+    ) {}
+
+    public record OrderTrackingDto(
+            String orderCode,
+            String customerName,
+            String city,
+            String pincode,
+            String paymentStatus,
+            String fulfillmentStatus,
+            long totalRupees,
+            String courierName,
+            String trackingNumber,
+            String trackingUrl,
+            String createdAt,
+            List<TrackingMilestoneDto> milestones
+    ) {}
+
+    public record CreateEnquiryRequest(
+            @NotBlank String enquiryType,
+            @NotBlank @Size(max = 150) String name,
+            @NotBlank @Email String email,
+            @NotBlank @Size(min = 7, max = 25) String phone,
+            @Size(max = 180) String company,
+            @Size(max = 150) String location,
+            @Size(max = 150) String interest,
+            @Size(max = 80) String investmentTier,
+            @NotBlank @Size(min = 5, max = 2500) String message
+    ) {}
+
+    public record EnquiryResponse(
+            Long id,
+            String enquiryType,
+            String status,
+            String message
+    ) {}
+}

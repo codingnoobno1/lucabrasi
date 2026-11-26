@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Products &amp; Categories | Luca Brasi Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <span class="kicker">Catalog &amp; On-VM Image Store</span>
+                <h1>Products &amp; 10-Category Provision</h1>
+            </div>
+            <a class="btn btn-primary" th:href="@{/admin/products/new}">+ Add Product</a>
+        </div>
+
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>Catalog Products (<span th:text="${#lists.size(products)}"></span>)</h2>
+                <a class="btn btn-sm" th:href="@{/admin/pricing}">Edit Pricing &amp; Offers</a>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr><th>Photo</th><th>Product / SKU</th><th>Category</th><th>Pricing</th><th>Offer</th><th>Stock</th><th>Status</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="p : ${products}">
+                        <td><img class="thumb" th:src="${p.primaryImageUrl}" th:alt="${p.name}"/></td>
+                        <td>
+                            <strong th:text="${p.name}"></strong><br/>
+                            <small style="color:var(--text-muted)" th:text="${p.skuCode} + ' · /' + ${p.slug}"></small>
+                        </td>
+                        <td th:text="${p.category.name}"></td>
+                        <td>
+                            <strong th:text="'₹' + ${p.price}"></strong>
+                            <s style="color:var(--text-muted); margin-left:4px" th:text="'₹' + ${p.mrp}"></s><br/>
+                            <span class="badge badge-gold" th:text="${p.discountPercent} + '% OFF'"></span>
+                        </td>
+                        <td th:text="${p.offerTitle}"></td>
+                        <td th:text="${p.stockQuantity} + ' units'"></td>
+                        <td><span class="badge" th:classappend="${p.active} ? 'badge-ok' : 'badge-warn'" th:text="${p.active} ? 'Live' : 'Hidden'"></span></td>
+                        <td><a class="btn btn-sm" th:href="@{'/admin/products/' + ${p.id} + '/edit'}">Edit / Upload Photos</a></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Product Categories (Provision for 8–10 Categories)</h2>
+            <p style="color:var(--text-muted); font-size:13px; margin-top:-6px">Activate additional categories instantly without a code deployment.</p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>#</th><th>Category</th><th>Slug</th><th>Description</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                    <tr th:each="c : ${categories}">
+                        <td th:text="${c.displayOrder}"></td>
+                        <td><strong th:text="${c.name}"></strong></td>
+                        <td><code th:text="${c.slug}"></code></td>
+                        <td th:text="${c.description}"></td>
+                        <td>
+                            <span class="badge" th:classappend="${c.active} ? 'badge-ok' : 'badge-warn'"
+                                  th:text="${c.active} ? 'Active on Shop' : 'Provisioned / Coming Soon'"></span>
+                        </td>
+                        <td>
+                            <form th:action="@{'/admin/products/categories/' + ${c.id} + '/toggle'}" method="post">
+                                <button type="submit" class="btn btn-sm" th:text="${c.active} ? 'Deactivate' : 'Activate'"></button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

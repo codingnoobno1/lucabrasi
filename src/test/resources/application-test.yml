@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:lucabrasi_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: true
+  thymeleaf:
+    cache: false
+
+app:
+  public-base-url: http://localhost:8080
+  storefront-url: http://localhost:3000
+  cors-origins: http://localhost:3000
+  media:
+    storage-dir: target/test-uploads
+  admin:
+    bootstrap-email: admin@lucabrasiinternational.com
+    bootstrap-name: Test Admin
+    bootstrap-password: TestAdminPassword123!
+  razorpay:
+    key-id: ""
+    key-secret: ""
+    webhook-secret: test_webhook_secret

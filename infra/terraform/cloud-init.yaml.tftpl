@@ -1,0 +1,43 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - ufw
+  - fail2ban
+  - unattended-upgrades
+  - docker.io
+  - docker-compose-v2
+
+runcmd:
+  # 1. Create 2 GiB swapfile so cheapest 1-2 GiB Azure B-series VMs run Spring Boot + Postgres without OOM
+  - fallocate -l 2G /swapfile
+  - chmod 600 /swapfile
+  - mkswap /swapfile
+  - swapon /swapfile
+  - echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  - sysctl vm.swappiness=20
+  - echo 'vm.swappiness=20' >> /etc/sysctl.conf
+
+  # 2. Safe UFW rules (allow SSH/HTTP/HTTPS BEFORE enabling default deny!)
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw --force enable
+
+  # 3. Persistent VM directories for PostgreSQL, on-VM image uploads, backups & Caddy TLS certs
+  - mkdir -p /opt/lucabrasi /var/lib/lucabrasi/uploads/products /var/lib/lucabrasi/pgdata /var/lib/lucabrasi/backups /var/lib/lucabrasi/caddy_data /var/lib/lucabrasi/caddy_config
+  - chown -R 10001:10001 /var/lib/lucabrasi/uploads
+
+  # 4. Enable Docker runtime
+  - systemctl enable --now docker
+  - systemctl enable --now fail2ban
+
+  # 5. Daily 02:30 UTC PostgreSQL backup cron job
+  - echo '30 2 * * * root /opt/lucabrasi/deploy/scripts/backup-postgres.sh >> /var/log/lucabrasi-backup.log 2>&1' > /etc/cron.d/lucabrasi-backup
+  - chmod 644 /etc/cron.d/lucabrasi-backup

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Customer Reviews | Luca Brasi Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <span class="kicker">Social Proof Moderation</span>
+                <h1>Customer Ratings &amp; Reviews</h1>
+            </div>
+        </div>
+
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+
+        <section class="card">
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Product</th><th>Reviewer</th><th>Rating</th><th>Review</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${reviews}">
+                        <td th:text="${r.product.name}"></td>
+                        <td><strong th:text="${r.reviewerName}"></strong><br/><small style="color:var(--text-muted)" th:text="${r.reviewerCity}"></small></td>
+                        <td><span class="badge badge-gold" th:text="'★ ' + ${r.rating} + '/5'"></span></td>
+                        <td><strong th:text="${r.title}"></strong><br/><span style="color:var(--text-muted)" th:text="${r.comment}"></span></td>
+                        <td><span class="badge" th:classappend="${r.approved} ? 'badge-ok' : 'badge-warn'" th:text="${r.approved} ? 'Published' : 'Hidden'"></span></td>
+                        <td class="inline-form">
+                            <form th:action="@{'/admin/reviews/' + ${r.id} + '/toggle'}" method="post">
+                                <button type="submit" class="btn btn-sm" th:text="${r.approved} ? 'Hide' : 'Publish'"></button>
+                            </form>
+                            <form th:action="@{'/admin/reviews/' + ${r.id} + '/delete'}" method="post">
+                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

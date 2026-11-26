@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title th:text="'Order ' + ${order.orderCode} + ' | Luca Brasi Admin'">Order Detail</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <span class="kicker">Order Fulfillment &amp; Tracking</span>
+                <h1 th:text="${order.orderCode}"></h1>
+            </div>
+            <a class="btn" th:href="@{/admin/orders}">← All Orders</a>
+        </div>
+
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+
+        <div class="grid-2">
+            <section class="card">
+                <h2>Customer &amp; Delivery Address</h2>
+                <p><strong th:text="${order.customerName}"></strong><br/>
+                    <span th:text="${order.customerEmail} + ' · ' + ${order.customerPhone}"></span></p>
+                <p style="color:var(--text-muted)" th:text="${order.shippingAddress} + ', ' + ${order.city} + ', ' + ${order.state} + ' - ' + ${order.pincode}"></p>
+                <p>Razorpay Order: <code th:text="${order.razorpayOrderId ?: 'Not initiated'}"></code><br/>
+                    Razorpay Payment: <code th:text="${order.razorpayPaymentId ?: 'Pending'}"></code></p>
+            </section>
+
+            <section class="card">
+                <h2>Update Status &amp; Courier Tracking</h2>
+                <form th:action="@{'/admin/orders/' + ${order.id} + '/update'}" method="post" style="display:flex; flex-direction:column; gap:12px">
+                    <div class="form-grid">
+                        <label class="field">Payment Status
+                            <select name="paymentStatus">
+                                <option th:each="ps : ${paymentStatuses}" th:value="${ps}" th:text="${ps}" th:selected="${order.paymentStatus == ps}"></option>
+                            </select>
+                        </label>
+                        <label class="field">Fulfillment Stage
+                            <select name="fulfillmentStatus">
+                                <option th:each="fs : ${fulfillmentStatuses}" th:value="${fs}" th:text="${fs}" th:selected="${order.fulfillmentStatus == fs}"></option>
+                            </select>
+                        </label>
+                        <label class="field">Courier Partner <input type="text" name="courierName" th:value="${order.courierName}" placeholder="BlueDart / Delhivery"/></label>
+                        <label class="field">AWB Tracking Number <input type="text" name="trackingNumber" th:value="${order.trackingNumber}"/></label>
+                    </div>
+                    <label class="field">Tracking URL <input type="url" name="trackingUrl" th:value="${order.trackingUrl}" placeholder="https://..."/></label>
+                    <div><button type="submit" class="btn btn-primary">Save Order Update</button></div>
+                </form>
+            </section>
+        </div>
+
+        <section class="card">
+            <h2>Line Items</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Product</th><th>Variant</th><th>Qty</th><th>Unit Price</th><th>Line Total</th></tr></thead>
+                    <tbody>
+                    <tr th:each="item : ${order.items}">
+                        <td><strong th:text="${item.productName}"></strong> <small style="color:var(--text-muted)" th:text="${item.productSku}"></small></td>
+                        <td th:text="${item.colour} + ' · Size ' + ${item.size}"></td>
+                        <td th:text="${item.quantity}"></td>
+                        <td th:text="'₹' + ${item.unitPricePaise / 100}"></td>
+                        <td><strong th:text="'₹' + ${item.lineTotalRupees}"></strong></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p style="text-align:right; margin-top:16px">
+                Subtotal: <strong th:text="'₹' + ${order.subtotalRupees}"></strong> &nbsp;|&nbsp;
+                Discount: <strong th:text="'-₹' + ${order.discountRupees}"></strong> &nbsp;|&nbsp;
+                Delivery: <strong th:text="${order.deliveryRupees == 0} ? 'Complimentary' : '₹' + ${order.deliveryRupees}"></strong> &nbsp;|&nbsp;
+                Grand Total: <strong style="color:var(--gold-400); font-size:18px" th:text="'₹' + ${order.totalRupees}"></strong>
+            </p>
+        </section>
+    </main>
+</div>
+</body>
+</html>

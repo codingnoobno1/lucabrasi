@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Overview | Luca Brasi Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <span class="kicker">Luca Brasi International · PostgreSQL Live</span>
+                <h1>Store Operations Overview</h1>
+            </div>
+            <div class="inline-form">
+                <span class="badge" th:classappend="${razorpayConfigured} ? 'badge-ok' : 'badge-warn'"
+                      th:text="${razorpayConfigured} ? 'Razorpay: Live Keys Active' : 'Razorpay: Keys Pending'"></span>
+                <a class="btn btn-primary" th:href="@{/admin/pricing}">Manage Daily Offers</a>
+            </div>
+        </div>
+
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+
+        <section class="kpi-grid">
+            <div class="kpi gold">
+                <span>Paid Revenue</span>
+                <strong th:text="'₹' + ${#numbers.formatInteger(revenueRupees, 1, 'COMMA')}">₹0</strong>
+                <small th:text="${paidOrders} + ' paid of ' + ${totalOrders} + ' total orders'"></small>
+            </div>
+            <div class="kpi">
+                <span>Catalog Products</span>
+                <strong th:text="${totalProducts}">5</strong>
+                <small>On-VM media store ready</small>
+            </div>
+            <div class="kpi">
+                <span>Active Dealer Coupons</span>
+                <strong th:text="${activeCoupons} + ' / ' + ${totalCoupons}">0 / 20</strong>
+                <small>Activate as dealers join</small>
+            </div>
+            <div class="kpi">
+                <span>New Partner Enquiries</span>
+                <strong th:text="${newEnquiries}">0</strong>
+                <small th:text="${pendingReviews} + ' reviews awaiting review'"></small>
+            </div>
+        </section>
+
+        <div class="grid-2">
+            <section class="card">
+                <div class="card-head">
+                    <h2>Recent Orders</h2>
+                    <a class="btn btn-sm" th:href="@{/admin/orders}">View All</a>
+                </div>
+                <div class="table-wrap" th:if="${!#lists.isEmpty(recentOrders)}">
+                    <table>
+                        <thead>
+                        <tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Stage</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="o : ${recentOrders}">
+                            <td><a th:href="@{'/admin/orders/' + ${o.id}}" th:text="${o.orderCode}"></a></td>
+                            <td th:text="${o.customerName} + ' (' + ${o.city} + ')'"></td>
+                            <td th:text="'₹' + ${o.totalRupees}"></td>
+                            <td><span class="badge" th:classappend="${o.paymentStatus == 'PAID'} ? 'badge-ok' : 'badge-warn'" th:text="${o.paymentStatus}"></span></td>
+                            <td><span class="badge badge-gold" th:text="${o.fulfillmentStatus}"></span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p th:if="${#lists.isEmpty(recentOrders)}" style="color:var(--text-muted)">No customer orders recorded yet. Orders submitted via Next.js checkout appear here immediately.</p>
+            </section>
+
+            <section class="card">
+                <div class="card-head">
+                    <h2>Low Stock Watch (&le; 15 units)</h2>
+                    <a class="btn btn-sm" th:href="@{/admin/products}">Manage Stock</a>
+                </div>
+                <div class="table-wrap" th:if="${!#lists.isEmpty(lowStockProducts)}">
+                    <table>
+                        <thead><tr><th>Product</th><th>SKU</th><th>Units</th><th></th></tr></thead>
+                        <tbody>
+                        <tr th:each="p : ${lowStockProducts}">
+                            <td th:text="${p.name}"></td>
+                            <td th:text="${p.skuCode}"></td>
+                            <td><span class="badge badge-danger" th:text="${p.stockQuantity} + ' left'"></span></td>
+                            <td><a class="btn btn-sm" th:href="@{'/admin/products/' + ${p.id} + '/edit'}">Edit</a></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p th:if="${#lists.isEmpty(lowStockProducts)}" style="color:var(--text-muted)">All catalog items have healthy inventory levels.</p>
+            </section>
+        </div>
+    </main>
+</div>
+</body>
+</html>

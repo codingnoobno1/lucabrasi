@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Admin Sign In | Luca Brasi International</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="login-shell">
+    <div class="login-card">
+        <div class="brand" style="padding:0">
+            <img th:src="@{/admin/luca-brasi-monogram.svg}" alt="Luca Brasi"/>
+            <div>
+                <strong>Luca Brasi International</strong>
+                <small>Native Spring Operations Console</small>
+            </div>
+        </div>
+        <h1>Administrator Sign In</h1>
+        <p>Manage products, on-VM imagery, daily pricing offers, 20 dealer coupons, orders, and partner enquiries.</p>
+
+        <div th:if="${param.error}" class="alert alert-err">Invalid email or password.</div>
+        <div th:if="${param.logout}" class="alert alert-ok">You have signed out safely.</div>
+
+        <form th:action="@{/admin/login}" method="post">
+            <label class="field">
+                Admin Email
+                <input type="email" name="username" required autofocus placeholder="admin@lucabrasiinternational.com"/>
+            </label>
+            <label class="field">
+                Password
+                <input type="password" name="password" required placeholder="••••••••••••"/>
+            </label>
+            <button type="submit" class="btn btn-primary">Sign In to Console</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>

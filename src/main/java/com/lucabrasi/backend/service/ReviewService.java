@@ -1,0 +1,79 @@
+package com.lucabrasi.backend.service;
+
+import com.lucabrasi.backend.api.dto.StorefrontDtos;
+import com.lucabrasi.backend.domain.Product;
+import com.lucabrasi.backend.domain.ProductReview;
+import com.lucabrasi.backend.repository.ProductRepository;
+import com.lucabrasi.backend.repository.ProductReviewRepository;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ReviewService {
+
+    private final ProductReviewRepository reviewRepository;
+    private final ProductRepository productRepository;
+
+    public ReviewService(ProductReviewRepository reviewRepository, ProductRepository productRepository) {
+        this.reviewRepository = reviewRepository;
+        this.productRepository = productRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductReview> approvedForProduct(Long productId) {
+        return reviewRepository.findByProductIdAndApprovedTrueOrderByCreatedAtDesc(productId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductReview> listAllForAdmin() {
+        return reviewRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional
+    public ProductReview submitReview(String slug, StorefrontDtos.CreateReviewRequest req) {
+        Product product = productRepository.findBySlugIgnoreCase(slug)
+                .orElseThrow(() -> new IllegalArgumentException("Product not found: " + slug));
+
+        ProductReview review = new ProductReview();
+        review.setProduct(product);
+        review.setReviewerName(req.reviewerName().trim());
+        review.setReviewerCity(req.reviewerCity() != null ? req.reviewerCity().trim() : "");
+        review.setRating(Math.max(1, Math.min(5, req.rating())));
+        review.setTitle(req.title() != null ? req.title().trim() : "");
+        review.setComment(req.comment().trim());
+        review.setVerifiedPurchase(false);
+        review.setApproved(true);
+        ProductReview saved = reviewRepository.save(review);
+        recalculateRating(product);
+        return saved;
+    }
+
+    @Transactional
+    public void toggleApproval(Long reviewId) {
+        ProductReview review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new IllegalArgumentException("Review not found."));
+        review.setApproved(!Boolean.TRUE.equals(review.getApproved()));
+        reviewRepository.save(review);
+        recalculateRating(review.getProduct());
+    }
+
+    @Transactional
+    public void deleteReview(Long reviewId) {
+        ProductReview review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new IllegalArgumentException("Review not found."));
+        Product product = review.getProduct();
+        reviewRepository.delete(review);
+        recalculateRating(product);
+    }
+
+    private void recalculateRating(Product product) {
+        List<ProductReview> approved = reviewRepository.findByProductIdAndApprovedTrueOrderByCreatedAtDesc(product.getId());
+        product.setReviewCount(approved.size());
+        if (!approved.isEmpty()) {
+            double avg = approved.stream().mapToInt(ProductReview::getRating).average().orElse(4.7);
+            product.setRatingAvg(Math.round(avg * 10.0) / 10.0);
+        }
+        productRepository.save(product);
+    }
+}

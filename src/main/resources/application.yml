@@ -1,0 +1,67 @@
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript,image/svg+xml
+
+spring:
+  application:
+    name: lucabrasi-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/lucabrasi}
+    username: ${DB_USERNAME:lucabrasi}
+    password: ${DB_PASSWORD:lucabrasi}
+    hikari:
+      maximum-pool-size: ${DB_MAX_POOL_SIZE:8}
+      minimum-idle: 2
+      connection-timeout: 20000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 55MB
+  thymeleaf:
+    cache: ${THYMELEAF_CACHE:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+app:
+  public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}
+  storefront-url: ${APP_STOREFRONT_URL:http://localhost:3000}
+  cors-origins: ${APP_CORS_ORIGINS:http://localhost:3000}
+  media:
+    storage-dir: ${APP_MEDIA_STORAGE_DIR:./data/uploads}
+    max-image-bytes: 10485760
+    max-video-bytes: 52428800
+  admin:
+    bootstrap-email: ${APP_ADMIN_EMAIL:admin@lucabrasiinternational.com}
+    bootstrap-name: ${APP_ADMIN_NAME:Store Administrator}
+    bootstrap-password: ${APP_ADMIN_PASSWORD:ChangeMe@LucaBrasi2026!}
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}

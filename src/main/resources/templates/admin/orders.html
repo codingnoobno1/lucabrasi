@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Orders &amp; Dispatch | Luca Brasi Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <span class="kicker">Order Fulfillment · Yamuna Nagar Dispatch</span>
+                <h1>Customer Orders (<span th:text="${#lists.size(orders)}"></span>)</h1>
+            </div>
+        </div>
+
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+
+        <section class="card">
+            <div class="table-wrap" th:if="${!#lists.isEmpty(orders)}">
+                <table>
+                    <thead>
+                    <tr><th>Order Code</th><th>Customer</th><th>Destination</th><th>Method</th><th>Total</th><th>Payment</th><th>Fulfillment</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="o : ${orders}">
+                        <td><strong th:text="${o.orderCode}"></strong><br/><small style="color:var(--text-muted)" th:text="${o.createdAt}"></small></td>
+                        <td><span th:text="${o.customerName}"></span><br/><small style="color:var(--text-muted)" th:text="${o.customerPhone}"></small></td>
+                        <td th:text="${o.city} + ' (' + ${o.pincode} + ')'"></td>
+                        <td th:text="${o.paymentMethod}"></td>
+                        <td>
+                            <strong th:text="'₹' + ${o.totalRupees}"></strong>
+                            <small th:if="${o.couponCode != null}" style="display:block; color:var(--gold-400)" th:text="'Coupon: ' + ${o.couponCode}"></small>
+                        </td>
+                        <td><span class="badge" th:classappend="${o.paymentStatus == 'PAID'} ? 'badge-ok' : 'badge-warn'" th:text="${o.paymentStatus}"></span></td>
+                        <td><span class="badge badge-gold" th:text="${o.fulfillmentStatus}"></span></td>
+                        <td><a class="btn btn-sm" th:href="@{'/admin/orders/' + ${o.id}}">Manage</a></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${#lists.isEmpty(orders)}" style="color:var(--text-muted)">No orders placed yet.</p>
+        </section>
+    </main>
+</div>
+</body>
+</html>
