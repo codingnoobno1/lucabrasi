@@ -1,80 +1,113 @@
 {
-  "generated_at_utc": "2026-11-26T16:40:00Z",
-  "phase": "Phase 5 Local Validation (Pre-Provisioning)",
-  "azure_resources_provisioned": false,
-  "local_workstation_toolchain": {
-    "java": "C:\\Program Files\\Microsoft\\jdk-21.0.6.7-hotspot (JDK 21.0.6)",
-    "maven": "Apache Maven 3.9.9 (scratch)",
-    "node": "v24.13.0",
-    "npm": "11.3.0",
-    "python": "3.13",
-    "az_cli": "Installed and authenticated to Azure subscription 1",
-    "git_bash": "Installed (C:\\Program Files\\Git\\bin\\bash.exe)",
-    "terraform": "Not installed locally (validated in GitHub Actions workflow)",
-    "docker": "Not installed locally (validated in GitHub Actions workflow)",
-    "trivy": "Not installed locally (validated in GitHub Actions workflow)",
-    "k6": "Not installed locally (load-tests/k6-storefront.js ready for live target)"
-  },
+  "generated_at_utc": "2026-11-26T17:54:11.5158239Z",
+  "target_base_url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com",
+  "overall_status": "Verified",
+  "passed_checks": 13,
+  "failed_checks": 0,
   "checks": [
     {
-      "name": "Azure Read-Only Subscription, Quota, SKU & Live INR Retail Price Discovery",
-      "command": "python infra/scripts/select-azure-vm.py --budget-inr 3500 --regions centralindia southindia westindia --reports-dir reports",
+      "name": "Storefront Homepage",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/",
+      "status_code": 200,
+      "latency_ms": 283,
       "status": "Verified",
-      "details": "Selected Standard_B2als_v2 (x64, 2 vCPU, 4 GiB, centralindia zones 1/2/3, 65 vCPUs avail) at INR 3,151.40/mo incl. 18% GST; fallback Standard_B2pls_v2 (Arm64) at INR 2,970.93/mo; unknown_cost_items = []"
+      "error": null
     },
     {
-      "name": "Spring Boot Backend Compile, Flyway V1-V3 Migration, Integration Tests & JAR Package",
-      "command": "mvn -B test package",
-      "status": "Tested",
-      "details": "55 main sources compiled, 3 Flyway migrations validated & applied, 5/5 integration tests passed (catalog, categories, seed media, enquiry, coupons, idempotencyKey replay, magic-byte upload validation, private backup block, TOTP MFA, webhook HMAC), lucabrasi-backend-0.2.0.jar built"
-    },
-    {
-      "name": "Next.js Storefront Lint, TypeScript Typecheck & Production Standalone Build",
-      "command": "npm run check (eslint --max-warnings=0 && tsc --noEmit && next build)",
-      "status": "Tested",
-      "details": "0 lint warnings, 0 TypeScript errors, 24/24 routes generated including /api/health, ISR 1m /product/[slug], and dynamic OpenGraph image"
-    },
-    {
-      "name": "Python Discovery & Cost Scripts Bytecode Syntax Validation",
-      "command": "python -m py_compile infra/scripts/select-azure-vm.py infra/scripts/estimate-azure-cost.py",
+      "name": "Product Detail SSR",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/product/bravura-oxford-oxblood",
+      "status_code": 200,
+      "latency_ms": 170,
       "status": "Verified",
-      "details": "Exit code 0"
+      "error": null
     },
     {
-      "name": "VM Operational Bash Scripts Syntax & LF Line-Ending Check",
-      "command": "bash -n deploy/scripts/*.sh",
+      "name": "Dynamic OpenGraph Image",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/product/bravura-oxford-oxblood/opengraph-image",
+      "status_code": 200,
+      "latency_ms": 859,
       "status": "Verified",
-      "details": "All 6 scripts (backup-postgres.sh, restore-postgres.sh, deploy.sh, rollback.sh, health-check.sh, migrate-media.sh) passed bash -n with exit code 0 and pure LF line endings"
+      "error": null
     },
     {
-      "name": "PowerShell Automation Scripts AST Syntax Validation",
-      "command": "PowerShell Language Parser on infra/scripts/*.ps1",
+      "name": "Storefront Health",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/api/health",
+      "status_code": 200,
+      "latency_ms": 43,
       "status": "Verified",
-      "details": "All 4 scripts (select-azure-vm.ps1, check-azure-quota.ps1, deploy-production.ps1, verify-deployment.ps1) parsed with 0 errors"
+      "error": null
     },
     {
-      "name": "Repository Secret Hygiene Scan",
-      "command": "Regex scan across backend & frontend repositories",
+      "name": "Backend Health",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/api/v1/health",
+      "status_code": 200,
+      "latency_ms": 50,
       "status": "Verified",
-      "details": "0 exposed Razorpay live keys, private keys, or Azure Storage AccountKeys found; .gitignore protects .env*, *.tfvars, *.tfstate*"
+      "error": null
     },
     {
-      "name": "Local Terraform fmt/validate/plan Execution",
-      "command": "terraform fmt -check && terraform validate && terraform plan",
-      "status": "Blocked",
-      "details": "terraform binary is not installed on local Windows workstation; automated validation is configured in .github/workflows/ci-and-deploy.yml (terraform 1.9.8)"
+      "name": "Actuator Readiness",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/actuator/health",
+      "status_code": 200,
+      "latency_ms": 45,
+      "status": "Verified",
+      "error": null
     },
     {
-      "name": "Local Docker Image Build & Trivy Container Scan",
-      "command": "docker build / trivy image",
-      "status": "Blocked",
-      "details": "docker and trivy binaries are not installed on local Windows workstation; automated Buildx + Trivy scans are configured in both GitHub Actions workflows"
+      "name": "Public Catalog API",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/api/v1/products",
+      "status_code": 200,
+      "latency_ms": 69,
+      "status": "Verified",
+      "error": null
     },
     {
-      "name": "Live Azure Provisioning, HTTPS TLS, Razorpay Live Webhook, Backup/Restore Drill & k6 Load Testing",
-      "command": "deploy-production.ps1 -ApproveSpend && verify-deployment.ps1 && k6 run",
-      "status": "Pending",
-      "details": "Awaiting explicit user approval before provisioning any billable Azure resources"
+      "name": "Public Categories API",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/api/v1/categories",
+      "status_code": 200,
+      "latency_ms": 45,
+      "status": "Verified",
+      "error": null
+    },
+    {
+      "name": "Seed Product Media Proxy",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/media/seed/oxford-shoes.jpg",
+      "status_code": 200,
+      "latency_ms": 109,
+      "status": "Verified",
+      "error": null
+    },
+    {
+      "name": "Admin Auth Redirect",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/admin",
+      "status_code": 302,
+      "latency_ms": 43,
+      "status": "Verified",
+      "error": null
+    },
+    {
+      "name": "Admin Login Page",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/admin/login",
+      "status_code": 200,
+      "latency_ms": 50,
+      "status": "Verified",
+      "error": null
+    },
+    {
+      "name": "Block Swagger UI in Prod",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/swagger-ui/index.html",
+      "status_code": 404,
+      "latency_ms": 48,
+      "status": "Verified",
+      "error": null
+    },
+    {
+      "name": "Block Backup Container Publicly",
+      "url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/media/database-backups/latest.dump",
+      "status_code": 404,
+      "latency_ms": 43,
+      "status": "Verified",
+      "error": null
     }
   ]
 }

@@ -2,8 +2,8 @@
 .SYNOPSIS
   Luca Brasi International — Live Production HTTPS & Security Verification Script.
 .DESCRIPTION
-  Verifies all public storefront, API, admin auth, security headers, and blocked private routes
-  against the deployed production domain and writes reports/deployment-validation.json.
+  Verifies all public storefront, API, product SSR, OpenGraph, admin auth, security headers,
+  and blocked private routes against the deployed production domain and writes reports/deployment-validation.json.
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -12,8 +12,14 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.Net.Http
 $Base = $BaseUrl.TrimEnd("/")
 $Checks = @()
+
+$handler = New-Object System.Net.Http.HttpClientHandler
+$handler.AllowAutoRedirect = $false
+$client = New-Object System.Net.Http.HttpClient($handler)
+$client.Timeout = [TimeSpan]::FromSeconds(20)
 
 function Invoke-Check {
     param(
@@ -29,19 +35,13 @@ function Invoke-Check {
     $headers = @{}
     $err = $null
     try {
-        $resp = Invoke-WebRequest -Uri $Url -Method Get -MaximumRedirection 0 -UseBasicParsing -TimeoutSec 20
+        $resp = $client.GetAsync($Url).GetAwaiter().GetResult()
         $status = [int]$resp.StatusCode
-        $body = $resp.Content
-        foreach ($k in $resp.Headers.Keys) { $headers[$k.ToLower()] = [string]$resp.Headers[$k] }
+        $body = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        foreach ($h in $resp.Headers) { $headers[$h.Key.ToLower()] = ($h.Value -join ", ") }
+        foreach ($h in $resp.Content.Headers) { $headers[$h.Key.ToLower()] = ($h.Value -join ", ") }
     } catch {
-        if ($_.Exception.Response) {
-            $status = [int]$_.Exception.Response.StatusCode
-            foreach ($k in $_.Exception.Response.Headers.AllKeys) {
-                $headers[$k.ToLower()] = [string]$_.Exception.Response.Headers[$k]
-            }
-        } else {
-            $err = $_.Exception.Message
-        }
+        $err = $_.Exception.Message
     }
     $sw.Stop()
 
@@ -65,16 +65,24 @@ function Invoke-Check {
     }
 }
 
-Invoke-Check -Name "Storefront Homepage" -Url "$Base/" -ExpectedStatus @(200) -MustContain "Luca Brasi" -RequiredHeader "strict-transport-security"
-Invoke-Check -Name "Storefront Health" -Url "$Base/api/health" -ExpectedStatus @(200) -MustContain '"UP"'
-Invoke-Check -Name "Backend Health" -Url "$Base/api/v1/health" -ExpectedStatus @(200) -MustContain '"UP"'
-Invoke-Check -Name "Actuator Readiness" -Url "$Base/actuator/health" -ExpectedStatus @(200) -MustContain '"UP"'
-Invoke-Check -Name "Public Catalog API" -Url "$Base/api/v1/products" -ExpectedStatus @(200) -MustContain "bravura-oxford-oxblood"
-Invoke-Check -Name "Public Categories API" -Url "$Base/api/v1/categories" -ExpectedStatus @(200)
-Invoke-Check -Name "Admin Auth Redirect" -Url "$Base/admin" -ExpectedStatus @(302, 303)
-Invoke-Check -Name "Admin Login Page" -Url "$Base/admin/login" -ExpectedStatus @(200) -RequiredHeader "cache-control"
-Invoke-Check -Name "Block Swagger UI in Prod" -Url "$Base/swagger-ui/index.html" -ExpectedStatus @(404)
-Invoke-Check -Name "Block Backup Container Publicly" -Url "$Base/media/database-backups/latest.dump" -ExpectedStatus @(404)
+try {
+    Invoke-Check -Name "Storefront Homepage" -Url "$Base/" -ExpectedStatus @(200) -MustContain "Luca Brasi" -RequiredHeader "strict-transport-security"
+    Invoke-Check -Name "Product Detail SSR" -Url "$Base/product/bravura-oxford-oxblood" -ExpectedStatus @(200) -MustContain "Bravura"
+    Invoke-Check -Name "Dynamic OpenGraph Image" -Url "$Base/product/bravura-oxford-oxblood/opengraph-image" -ExpectedStatus @(200) -RequiredHeader "content-type"
+    Invoke-Check -Name "Storefront Health" -Url "$Base/api/health" -ExpectedStatus @(200) -MustContain '"UP"'
+    Invoke-Check -Name "Backend Health" -Url "$Base/api/v1/health" -ExpectedStatus @(200) -MustContain '"UP"'
+    Invoke-Check -Name "Actuator Readiness" -Url "$Base/actuator/health" -ExpectedStatus @(200) -MustContain '"UP"'
+    Invoke-Check -Name "Public Catalog API" -Url "$Base/api/v1/products" -ExpectedStatus @(200) -MustContain "bravura-oxford-oxblood"
+    Invoke-Check -Name "Public Categories API" -Url "$Base/api/v1/categories" -ExpectedStatus @(200)
+    Invoke-Check -Name "Seed Product Media Proxy" -Url "$Base/media/seed/oxford-shoes.jpg" -ExpectedStatus @(200) -RequiredHeader "x-content-type-options"
+    Invoke-Check -Name "Admin Auth Redirect" -Url "$Base/admin" -ExpectedStatus @(302, 303)
+    Invoke-Check -Name "Admin Login Page" -Url "$Base/admin/login" -ExpectedStatus @(200) -RequiredHeader "cache-control"
+    Invoke-Check -Name "Block Swagger UI in Prod" -Url "$Base/swagger-ui/index.html" -ExpectedStatus @(404)
+    Invoke-Check -Name "Block Backup Container Publicly" -Url "$Base/media/database-backups/latest.dump" -ExpectedStatus @(404)
+} finally {
+    $client.Dispose()
+    $handler.Dispose()
+}
 
 $failedCount = ($Checks | Where-Object { $_.status -eq "Failed" }).Count
 $report = [PSCustomObject]@{

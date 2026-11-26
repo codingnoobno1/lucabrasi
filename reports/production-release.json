@@ -1,46 +1,54 @@
 {
-  "generated_at_utc": "2026-11-26T16:40:00Z",
-  "release_version": "0.2.0-azure-ready",
-  "status": "AWAITING_DEPLOYMENT_APPROVAL",
-  "provisioned": false,
-  "billable_resources_created": 0,
-  "repositories": {
-    "backend": {
-      "local_path": "F:\\projects\\lucabrasi-backend",
-      "remote_url": "https://github.com/codingnoobno1/lucabrasi.git",
-      "baseline_commit": "884ad9c",
-      "artifact": "target/lucabrasi-backend-0.2.0.jar"
-    },
-    "frontend": {
-      "local_path": "F:\\projects\\LUCABRASI",
-      "remote_url": "https://github.com/codingnoobno1/shoes_startup.git",
-      "baseline_commit": "9bc36c4",
-      "local_ready_commit": "75ba1d5",
-      "artifact": ".next/standalone"
-    }
+  "generated_at_utc": "2026-11-26T17:55:00Z",
+  "release_version": "0.2.0-azure-live",
+  "status": "DEPLOYED_AND_VERIFIED",
+  "provisioned": true,
+  "live_endpoints": {
+    "storefront_url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com",
+    "admin_url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/admin",
+    "api_health_url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/api/v1/health",
+    "catalog_api_url": "https://lucabrasi-prod-store.centralindia.cloudapp.azure.com/api/v1/products",
+    "static_public_ip": "135.235.136.4"
   },
-  "selected_infrastructure": {
+  "deployed_images": {
+    "backend": "ghcr.io/codingnoobno1/lucabrasi-backend:sha-d6bba0d7a2f7",
+    "storefront": "ghcr.io/codingnoobno1/lucabrasi-storefront:sha-d58dacdeeb05",
+    "postgres": "postgres:16-alpine",
+    "caddy": "caddy:2.9-alpine"
+  },
+  "azure_resources": {
     "subscription_id": "69c3129e-7042-4dd1-9603-a2a8070380f9",
     "subscription_name": "Azure subscription 1",
+    "resource_group": "rg-lucabrasi-prod",
     "region": "centralindia",
-    "primary_vm_sku": "Standard_B2als_v2",
-    "primary_architecture": "x64",
+    "availability_zone": "1",
+    "vm_name": "vm-lucabrasi-prod-01",
+    "vm_size": "Standard_B2als_v2",
+    "vm_architecture": "x64",
     "vcpus": 2,
     "memory_gb": 4.0,
-    "available_zones": ["1", "2", "3"],
-    "os_disk": "32 GiB StandardSSD_LRS (E4)",
-    "data_disk": "32 GiB StandardSSD_LRS (E4, persistent /var/lib/lucabrasi, prevent_destroy=true)",
-    "blob_storage": "Standard StorageV2 Hot LRS (product-images, product-videos, promotional-banners, private database-backups)",
-    "authentication": "SystemAssigned Managed Identity (Storage Blob Data Contributor)",
-    "monthly_cost_excl_gst_inr": 2670.68,
-    "estimated_gst_18pct_inr": 480.72,
+    "os_disk": "disk-lucabrasi-prod-os-01 (32 GiB StandardSSD_LRS)",
+    "data_disk": "disk-lucabrasi-prod-data-01 (32 GiB StandardSSD_LRS mounted at /var/lib/lucabrasi, prevent_destroy=true)",
+    "storage_account": "stlucabrasiprodphhc1v",
+    "storage_blob_endpoint": "https://stlucabrasiprodphhc1v.blob.core.windows.net/",
+    "managed_identity_principal_id": "99eb11a3-1d33-4adc-9a39-699a2f52459d",
+    "monthly_budget_name": "budget-lucabrasi-prod-monthly (INR 3,500 alerts at 50/75/90/100%)",
     "monthly_cost_incl_gst_inr": 3151.40,
-    "annual_cost_incl_gst_inr": 37816.80,
-    "budget_cap_incl_gst_inr": 3500.00,
-    "within_budget": true,
-    "fallback_vm_sku": "Standard_B2pls_v2",
-    "fallback_architecture": "Arm64",
-    "fallback_monthly_cost_incl_gst_inr": 2970.93
+    "annual_cost_incl_gst_inr": 37816.80
   },
-  "next_required_action": "Review the Phase 6 Deployment Plan and explicitly approve provisioning before running infra/scripts/deploy-production.ps1 -ApproveSpend."
+  "live_verification": {
+    "https_tls_checks_passed": "13/13",
+    "postgres_blob_backup_verified": true,
+    "isolated_restore_drill_verified": true,
+    "backup_blob_path": "stlucabrasiprodphhc1v/database-backups/daily/lucabrasi_20261126T175257Z.dump",
+    "container_memory_footprint_mib": {
+      "lucabrasi-caddy": 51.23,
+      "lucabrasi-storefront": 39.24,
+      "lucabrasi-backend": 306.30,
+      "lucabrasi-postgres": 55.05,
+      "vm_available_ram_gib": 2.6
+    },
+    "razorpay_live_keys": "Pending (intentionally deferred by user; configure later in /etc/lucabrasi/.env.production)",
+    "custom_domain": "Pending (running on Azure auto FQDN with Let's Encrypt TLS; switch DOMAIN_NAME later)"
+  }
 }
