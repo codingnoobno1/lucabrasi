@@ -2,13 +2,13 @@
 # Routing:
 #   /api/v1/*, /admin, /admin/*, /media/*, /actuator/health -> backend:8080 (Spring Boot + Thymeleaf Admin)
 #   /*                                                       -> storefront:3000 (Next.js App Router)
+#
+# When switching from the Azure auto FQDN (lucabrasi-prod-store.centralindia.cloudapp.azure.com)
+# to a custom domain (lucabrasiinternational.com), update DOMAIN_NAME in /etc/lucabrasi/.env.production
+# and optionally add a separate www.lucabrasiinternational.com redirect block.
 
 {
     email {$ACME_EMAIL}
-}
-
-www.{$DOMAIN_NAME} {
-    redir https://{$DOMAIN_NAME}{uri} permanent
 }
 
 {$DOMAIN_NAME} {

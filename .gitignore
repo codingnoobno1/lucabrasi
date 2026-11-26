@@ -17,6 +17,8 @@ __pycache__/
 .env.*
 !.env.example
 !.env.production.example
+key.txt
+*.key.txt
 data/
 uploads/
 *.log
