@@ -124,13 +124,10 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Vulnerability scan with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: ${{ steps.meta.outputs.lowercase_image }}:${{ steps.meta.outputs.sha_tag }}
-          format: table
-          exit-code: "0"
-          ignore-unfixed: true
-          severity: CRITICAL,HIGH
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.2 image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0 \
+            "${{ steps.meta.outputs.lowercase_image }}:${{ steps.meta.outputs.sha_tag }}"
 
       - name: Generate backend release manifest
         run: |
