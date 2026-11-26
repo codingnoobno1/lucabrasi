@@ -1,13 +1,14 @@
-terraform {
-  required_version = ">= 1.7.0"
-  required_providers {
-    azurerm = {
-      source  = "hashicorp/azurerm"
-      version = "~> 4.10"
+provider "azurerm" {
+  subscription_id = var.subscription_id
+
+  features {
+    resource_group {
+      prevent_deletion_if_contains_resources = true
+    }
+    virtual_machine {
+      delete_os_disk_on_deletion     = false
+      graceful_shutdown              = true
+      skip_shutdown_and_force_delete = false
     }
   }
-}
-
-provider "azurerm" {
-  features {}
 }

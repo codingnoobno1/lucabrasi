@@ -1,0 +1,155 @@
+{
+  "generated_at_utc": "2026-11-26T16:26:02.865747+00:00",
+  "budget_cap_inr_incl_gst": 3500.0,
+  "budget_status": "WITHIN_BUDGET",
+  "selected_sku": "Standard_B2als_v2",
+  "selected_region": "centralindia",
+  "selected_architecture": "x64",
+  "recommended_disk_layout": "32 GiB Standard SSD OS + 32 GiB Standard SSD Persistent Data Disk (/var/lib/lucabrasi)",
+  "primary_estimate": {
+    "os_disk_gb": 32,
+    "data_disk_gb": 32,
+    "vm_compute_730h_inr": 1710.1,
+    "os_disk_ssd_inr": 251.4,
+    "data_disk_ssd_inr": 251.4,
+    "disk_transactions_est_inr": 25.0,
+    "public_ip_static_inr": 347.55,
+    "blob_storage_20gb_hot_lrs_inr": 38.09,
+    "blob_operations_est_inr": 47.14,
+    "outbound_bandwidth_est_inr": 0.0,
+    "monitoring_inr": 0.0,
+    "subtotal_before_gst_inr": 2670.68,
+    "estimated_gst_18pct_inr": 480.72,
+    "total_monthly_inr": 3151.4,
+    "total_annual_inr": 37816.8,
+    "unknown_cost_items": []
+  },
+  "single_64gb_disk_comparison": {
+    "os_disk_gb": 64,
+    "data_disk_gb": 0,
+    "vm_compute_730h_inr": 1710.1,
+    "os_disk_ssd_inr": 502.81,
+    "data_disk_ssd_inr": 0.0,
+    "disk_transactions_est_inr": 25.0,
+    "public_ip_static_inr": 347.55,
+    "blob_storage_20gb_hot_lrs_inr": 38.09,
+    "blob_operations_est_inr": 47.14,
+    "outbound_bandwidth_est_inr": 0.0,
+    "monitoring_inr": 0.0,
+    "subtotal_before_gst_inr": 2670.69,
+    "estimated_gst_18pct_inr": 480.72,
+    "total_monthly_inr": 3151.41,
+    "total_annual_inr": 37816.92,
+    "unknown_cost_items": []
+  },
+  "regional_fallbacks": [
+    {
+      "region": "centralindia",
+      "sku": "Standard_B2als_v2",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 3151.4,
+      "eligible": true
+    },
+    {
+      "region": "centralindia",
+      "sku": "Standard_B2pls_v2",
+      "architecture": "Arm64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 2970.93,
+      "eligible": true
+    },
+    {
+      "region": "centralindia",
+      "sku": "Standard_B2ls_v2",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 4808.39,
+      "eligible": false
+    },
+    {
+      "region": "centralindia",
+      "sku": "Standard_B2s",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 4808.39,
+      "eligible": false
+    },
+    {
+      "region": "centralindia",
+      "sku": "Standard_B2as_v2",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 8.0,
+      "total_monthly_inr": 5169.4,
+      "eligible": false
+    },
+    {
+      "region": "southindia",
+      "sku": "Standard_B2als_v2",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 5430.61,
+      "eligible": false
+    },
+    {
+      "region": "centralindia",
+      "sku": "Standard_D2as_v5",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 8.0,
+      "total_monthly_inr": 5694.34,
+      "eligible": false
+    },
+    {
+      "region": "southindia",
+      "sku": "Standard_B2s",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 5840.81,
+      "eligible": false
+    },
+    {
+      "region": "southindia",
+      "sku": "Standard_B2ls_v2",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 5898.18,
+      "eligible": false
+    },
+    {
+      "region": "westindia",
+      "sku": "Standard_B2s",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 5973.27,
+      "eligible": false
+    },
+    {
+      "region": "centralindia",
+      "sku": "Standard_F2s_v2",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 8106.0,
+      "eligible": false
+    },
+    {
+      "region": "westindia",
+      "sku": "Standard_F2s_v2",
+      "architecture": "x64",
+      "vcpus": 2,
+      "memory_gb": 4.0,
+      "total_monthly_inr": 8106.0,
+      "eligible": false
+    }
+  ]
+}

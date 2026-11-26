@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-11-26T16:40:00Z",
+  "release_version": "0.2.0-azure-ready",
+  "status": "AWAITING_DEPLOYMENT_APPROVAL",
+  "provisioned": false,
+  "billable_resources_created": 0,
+  "repositories": {
+    "backend": {
+      "local_path": "F:\\projects\\lucabrasi-backend",
+      "remote_url": "https://github.com/codingnoobno1/lucabrasi.git",
+      "baseline_commit": "884ad9c",
+      "artifact": "target/lucabrasi-backend-0.2.0.jar"
+    },
+    "frontend": {
+      "local_path": "F:\\projects\\LUCABRASI",
+      "remote_url": "https://github.com/codingnoobno1/shoes_startup.git",
+      "baseline_commit": "9bc36c4",
+      "local_ready_commit": "75ba1d5",
+      "artifact": ".next/standalone"
+    }
+  },
+  "selected_infrastructure": {
+    "subscription_id": "69c3129e-7042-4dd1-9603-a2a8070380f9",
+    "subscription_name": "Azure subscription 1",
+    "region": "centralindia",
+    "primary_vm_sku": "Standard_B2als_v2",
+    "primary_architecture": "x64",
+    "vcpus": 2,
+    "memory_gb": 4.0,
+    "available_zones": ["1", "2", "3"],
+    "os_disk": "32 GiB StandardSSD_LRS (E4)",
+    "data_disk": "32 GiB StandardSSD_LRS (E4, persistent /var/lib/lucabrasi, prevent_destroy=true)",
+    "blob_storage": "Standard StorageV2 Hot LRS (product-images, product-videos, promotional-banners, private database-backups)",
+    "authentication": "SystemAssigned Managed Identity (Storage Blob Data Contributor)",
+    "monthly_cost_excl_gst_inr": 2670.68,
+    "estimated_gst_18pct_inr": 480.72,
+    "monthly_cost_incl_gst_inr": 3151.40,
+    "annual_cost_incl_gst_inr": 37816.80,
+    "budget_cap_incl_gst_inr": 3500.00,
+    "within_budget": true,
+    "fallback_vm_sku": "Standard_B2pls_v2",
+    "fallback_architecture": "Arm64",
+    "fallback_monthly_cost_incl_gst_inr": 2970.93
+  },
+  "next_required_action": "Review the Phase 6 Deployment Plan and explicitly approve provisioning before running infra/scripts/deploy-production.ps1 -ApproveSpend."
+}

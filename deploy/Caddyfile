@@ -1,17 +1,88 @@
+# Luca Brasi International — Single-Domain Production Caddy Reverse Proxy
+# Routing:
+#   /api/v1/*, /admin, /admin/*, /media/*, /actuator/health -> backend:8080 (Spring Boot + Thymeleaf Admin)
+#   /*                                                       -> storefront:3000 (Next.js App Router)
+
 {
     email {$ACME_EMAIL}
 }
 
-{$API_DOMAIN} {
+www.{$DOMAIN_NAME} {
+    redir https://{$DOMAIN_NAME}{uri} permanent
+}
+
+{$DOMAIN_NAME} {
     encode zstd gzip
 
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 10MiB
+            roll_keep 5
+            roll_keep_for 168h
+        }
+        format json
+    }
+
     header {
-        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         X-Content-Type-Options "nosniff"
         X-Frame-Options "SAMEORIGIN"
         Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
         -Server
     }
 
-    reverse_proxy api:8080
+    # Never cache sensitive admin, checkout, order, or payment responses at CDN or browser layer
+    @no_cache {
+        path /admin /admin/* /checkout /checkout/* /api/v1/orders* /api/v1/payments* /api/v1/coupons* /api/v1/enquiries*
+    }
+    header @no_cache Cache-Control "no-store, no-cache, must-revalidate, private"
+
+    # Admin media uploads allow up to 30 MiB (videos); standard API requests limited to 2 MiB
+    @admin_upload {
+        path /admin/products/*/media
+    }
+    handle @admin_upload {
+        request_body {
+            max_size 30MB
+        }
+        reverse_proxy backend:8080 {
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Real-IP {remote_host}
+        }
+    }
+
+    # Block any direct attempt to access database-backups or internal Swagger paths publicly
+    @blocked_paths {
+        path /media/database-backups* /swagger-ui* /v3/api-docs*
+    }
+    respond @blocked_paths 404
+
+    # Spring Boot REST API, Razorpay webhook, Native Thymeleaf Admin UI, Media proxy & Health
+    @backend_routes {
+        path /api/v1/* /admin /admin/* /media/* /actuator/health /actuator/health/*
+    }
+    handle @backend_routes {
+        request_body {
+            max_size 2MB
+        }
+        reverse_proxy backend:8080 {
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Real-IP {remote_host}
+            health_uri /actuator/health/readiness
+            health_interval 30s
+            health_timeout 5s
+        }
+    }
+
+    # Next.js public storefront (static assets, SSR product pages, dynamic OG cards, cart, checkout)
+    handle {
+        reverse_proxy storefront:3000 {
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Real-IP {remote_host}
+            health_uri /api/health
+            health_interval 30s
+            health_timeout 5s
+        }
+    }
 }

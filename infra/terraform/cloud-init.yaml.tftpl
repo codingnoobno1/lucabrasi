@@ -1,4 +1,8 @@
 #cloud-config
+# Luca Brasi International — Idempotent Ubuntu 24.04 LTS Production VM Bootstrap
+# Mounts persistent LUN 0 data disk BEFORE starting Docker, hardens SSH & UFW,
+# configures swap, installs Docker Compose v2 + Azure CLI, and registers daily backups.
+
 package_update: true
 package_upgrade: true
 
@@ -6,38 +10,149 @@ packages:
   - ca-certificates
   - curl
   - gnupg
+  - jq
+  - lsb-release
   - ufw
   - fail2ban
   - unattended-upgrades
   - docker.io
   - docker-compose-v2
+  - postgresql-client
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-lucabrasi-hardening.conf
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      ChallengeResponseAuthentication no
+      PubkeyAuthentication yes
+      X11Forwarding no
+      MaxAuthTries 4
+      ClientAliveInterval 300
+      ClientAliveCountMax 2
+
+  - path: /etc/docker/daemon.json
+    permissions: "0644"
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": {
+          "max-size": "10m",
+          "max-file": "3"
+        },
+        "live-restore": true,
+        "userland-proxy": false
+      }
+
+  - path: /etc/fail2ban/jail.d/sshd.local
+    permissions: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      port = ssh
+      maxretry = 5
+      bantime = 3600
+      findtime = 600
+
+  - path: /usr/local/sbin/mount-lucabrasi-data-disk.sh
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      MOUNT_POINT="/var/lib/lucabrasi"
+      mkdir -p "$MOUNT_POINT"
+
+      # Locate Azure attached LUN 0 persistent data disk reliably across x64 & Arm64 kernels
+      DATA_DEV=""
+      for attempt in $(seq 1 15); do
+        if [ -e /dev/disk/azure/scsi1/lun0 ]; then
+          DATA_DEV="$(readlink -f /dev/disk/azure/scsi1/lun0)"
+          break
+        fi
+        sleep 2
+      done
+
+      if [ -z "$DATA_DEV" ]; then
+        echo "[warn] Azure LUN 0 data disk not detected yet; falling back to local $MOUNT_POINT directory."
+        exit 0
+      fi
+
+      # Format ONLY if the disk has no filesystem (never destroy existing PostgreSQL data!)
+      if ! blkid "$DATA_DEV" >/dev/null 2>&1; then
+        echo "[init] Formatting new persistent data disk $DATA_DEV as ext4..."
+        mkfs.ext4 -F -L lucabrasi_data "$DATA_DEV"
+      fi
+
+      UUID="$(blkid -s UUID -o value "$DATA_DEV")"
+      if ! grep -q "UUID=$UUID" /etc/fstab; then
+        echo "UUID=$UUID $MOUNT_POINT ext4 defaults,nofail,noatime 0 2" >> /etc/fstab
+      fi
+
+      if ! mountpoint -q "$MOUNT_POINT"; then
+        mount "$MOUNT_POINT"
+      fi
+      echo "[ok] Mounted persistent data disk $DATA_DEV (UUID=$UUID) on $MOUNT_POINT"
 
 runcmd:
-  # 1. Create 2 GiB swapfile so cheapest 1-2 GiB Azure B-series VMs run Spring Boot + Postgres without OOM
-  - fallocate -l 2G /swapfile
-  - chmod 600 /swapfile
-  - mkswap /swapfile
-  - swapon /swapfile
-  - echo '/swapfile none swap sw 0 0' >> /etc/fstab
-  - sysctl vm.swappiness=20
-  - echo 'vm.swappiness=20' >> /etc/sysctl.conf
+  # 1. Mount persistent managed data disk BEFORE Docker starts
+  - /usr/local/sbin/mount-lucabrasi-data-disk.sh
 
-  # 2. Safe UFW rules (allow SSH/HTTP/HTTPS BEFORE enabling default deny!)
+  # 2. Create idempotent application, config, and persistent data directories
+  - mkdir -p /opt/lucabrasi /etc/lucabrasi /var/lib/lucabrasi/pgdata /var/lib/lucabrasi/uploads/products /var/lib/lucabrasi/backups /var/lib/lucabrasi/caddy_data /var/lib/lucabrasi/caddy_config /var/lib/lucabrasi/logs
+  - chmod 700 /etc/lucabrasi
+  - chown -R 10001:10001 /var/lib/lucabrasi/uploads
+  - chown -R ${admin_username}:${admin_username} /opt/lucabrasi
+
+  # 3. Create 2 GiB persistent swapfile as OOM safety cushion on 4 GiB VM
+  - |
+    if [ ! -f /swapfile ]; then
+      fallocate -l 2G /swapfile
+      chmod 600 /swapfile
+      mkswap /swapfile
+      swapon /swapfile
+      grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    fi
+  - sysctl -w vm.swappiness=15
+  - grep -q '^vm.swappiness=' /etc/sysctl.conf || echo 'vm.swappiness=15' >> /etc/sysctl.conf
+
+  # 4. Install Azure CLI cleanly for Managed Identity Blob backup uploads
+  - |
+    if ! command -v az >/dev/null 2>&1; then
+      curl -sL https://aka.ms/InstallAzureCLIDeb | bash
+    fi
+
+  # 5. Safe UFW firewall: allow SSH, HTTP, HTTPS BEFORE enabling default deny!
   - ufw default deny incoming
   - ufw default allow outgoing
-  - ufw allow 22/tcp
-  - ufw allow 80/tcp
-  - ufw allow 443/tcp
+  - ufw allow 22/tcp comment 'Admin SSH (also restricted by Azure NSG CIDR)'
+  - ufw allow 80/tcp comment 'Caddy HTTP -> HTTPS redirect'
+  - ufw allow 443/tcp comment 'Caddy HTTPS storefront & API'
   - ufw --force enable
 
-  # 3. Persistent VM directories for PostgreSQL, on-VM image uploads, backups & Caddy TLS certs
-  - mkdir -p /opt/lucabrasi /var/lib/lucabrasi/uploads/products /var/lib/lucabrasi/pgdata /var/lib/lucabrasi/backups /var/lib/lucabrasi/caddy_data /var/lib/lucabrasi/caddy_config
-  - chown -R 10001:10001 /var/lib/lucabrasi/uploads
-
-  # 4. Enable Docker runtime
+  # 6. Enable Docker, Fail2ban, Unattended Upgrades, and reload hardened SSHD
+  - usermod -aG docker ${admin_username} || true
   - systemctl enable --now docker
   - systemctl enable --now fail2ban
+  - systemctl enable --now unattended-upgrades
+  - systemctl reload ssh || systemctl reload sshd || true
 
-  # 5. Daily 02:30 UTC PostgreSQL backup cron job
-  - echo '30 2 * * * root /opt/lucabrasi/deploy/scripts/backup-postgres.sh >> /var/log/lucabrasi-backup.log 2>&1' > /etc/cron.d/lucabrasi-backup
-  - chmod 644 /etc/cron.d/lucabrasi-backup
+  # 7. Register daily 02:30 UTC (08:00 IST) PostgreSQL backup cron job
+  - |
+    cat <<'CRON' > /etc/cron.d/lucabrasi-backup
+    SHELL=/bin/bash
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    30 2 * * * root [ -x /opt/lucabrasi/deploy/scripts/backup-postgres.sh ] && /opt/lucabrasi/deploy/scripts/backup-postgres.sh >> /var/lib/lucabrasi/logs/backup.log 2>&1
+    CRON
+    chmod 644 /etc/cron.d/lucabrasi-backup
+
+  # 8. Record non-secret provisioning metadata
+  - |
+    cat <<META > /opt/lucabrasi/vm-bootstrap.json
+    {
+      "domain_name": "${domain_name}",
+      "storage_account_name": "${storage_account_name}",
+      "bootstrapped_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    }
+    META

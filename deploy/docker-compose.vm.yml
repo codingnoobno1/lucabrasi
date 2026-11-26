@@ -1,69 +1,172 @@
-# Production stack tuned for the cheapest Azure Linux VM (Standard_B1ms 2 GiB RAM or Standard_B1s 1 GiB + 2 GiB swap)
-# Hosts PostgreSQL 16 + Spring Boot API + Spring Native Admin UI (/admin) + On-VM Media Store + Caddy Auto-TLS
+# Luca Brasi International — Production Single-VM Docker Compose Stack
+# Target VM: Azure Standard_B2als_v2 (2 vCPU, 4 GiB RAM, x64, centralindia) or Standard_B2pls_v2 (Arm64)
+# Memory Allocation Budget (~2.43 GiB max container caps out of 4.0 GiB RAM + 2 GiB swap cushion):
+#   backend    : 1024m (JVM -Xms128m -Xmx512m -XX:MaxMetaspaceSize=192m)
+#   postgres   :  640m (shared_buffers=128MB, effective_cache_size=512MB, max_connections=40)
+#   storefront :  640m (NODE_OPTIONS=--max-old-space-size=384)
+#   caddy      :  128m (TLS termination + single-domain reverse proxy)
+#   OS + buffer: ~1.57 GiB free for Linux page cache, kernel & maintenance tasks
+#
+# Network Isolation:
+#   ONLY caddy exposes public host ports 80 and 443.
+#   postgres is attached ONLY to internal db_net (unreachable from storefront or host network).
+#   backend bridges proxy_net and db_net.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+networks:
+  proxy_net:
+    driver: bridge
+  db_net:
+    driver: bridge
+    internal: true
 
 services:
   postgres:
     image: postgres:16-alpine
+    container_name: lucabrasi-postgres
     restart: unless-stopped
+    mem_limit: 640m
+    cpus: 0.75
+    logging: *default-logging
+    networks:
+      - db_net
     environment:
-      POSTGRES_DB: lucabrasi
+      POSTGRES_DB: ${DB_NAME:-lucabrasi}
       POSTGRES_USER: ${DB_USERNAME:-lucabrasi}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in /etc/lucabrasi/.env.production}
+      TZ: Asia/Kolkata
     command:
       - postgres
       - -c
       - shared_buffers=128MB
       - -c
-      - effective_cache_size=256MB
+      - effective_cache_size=512MB
       - -c
       - work_mem=4MB
       - -c
+      - maintenance_work_mem=64MB
+      - -c
       - max_connections=40
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_checkpoints=on
     volumes:
       - /var/lib/lucabrasi/pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-lucabrasi} -d lucabrasi"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-lucabrasi} -d ${DB_NAME:-lucabrasi}"]
       interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 20s
 
-  api:
-    image: ${APP_IMAGE:-ghcr.io/codingnoobno1/lucabrasi-backend:latest}
-    build:
-      context: ..
-      dockerfile: Dockerfile
+  backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/codingnoobno1/lucabrasi-backend}:${BACKEND_IMAGE_TAG:?Set immutable BACKEND_IMAGE_TAG (e.g. sha-abcdef123456)}
+    container_name: lucabrasi-backend
     restart: unless-stopped
+    mem_limit: 1024m
+    cpus: 1.25
+    logging: *default-logging
+    networks:
+      - proxy_net
+      - db_net
     depends_on:
       postgres:
         condition: service_healthy
     environment:
+      SPRING_PROFILES_ACTIVE: prod
       SERVER_PORT: 8080
-      DB_URL: jdbc:postgresql://postgres:5432/lucabrasi
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m -XX:+UseSerialGC -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-lucabrasi}
       DB_USERNAME: ${DB_USERNAME:-lucabrasi}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-      DB_MAX_POOL_SIZE: 6
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in /etc/lucabrasi/.env.production}
+      DB_MAX_POOL_SIZE: 10
+      DB_MIN_IDLE: 2
+      MEDIA_STORAGE_PROVIDER: ${MEDIA_STORAGE_PROVIDER:-azure}
       APP_MEDIA_STORAGE_DIR: /var/lib/lucabrasi/uploads
-      APP_PUBLIC_BASE_URL: https://${API_DOMAIN:-localhost}
-      APP_STOREFRONT_URL: ${APP_STOREFRONT_URL:-https://lucabrasiinternational.com}
-      APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-https://lucabrasiinternational.com,https://www.lucabrasiinternational.com,http://localhost:3000}
+      AZURE_STORAGE_ACCOUNT_NAME: ${AZURE_STORAGE_ACCOUNT_NAME:-}
+      AZURE_STORAGE_BLOB_ENDPOINT: ${AZURE_STORAGE_BLOB_ENDPOINT:-}
+      AZURE_STORAGE_CONTAINER_IMAGES: ${AZURE_STORAGE_CONTAINER_IMAGES:-product-images}
+      AZURE_STORAGE_CONTAINER_VIDEOS: ${AZURE_STORAGE_CONTAINER_VIDEOS:-product-videos}
+      AZURE_STORAGE_CONTAINER_BANNERS: ${AZURE_STORAGE_CONTAINER_BANNERS:-promotional-banners}
+      AZURE_MEDIA_PUBLIC_BASE_URL: ${AZURE_MEDIA_PUBLIC_BASE_URL:-}
+      APP_PUBLIC_BASE_URL: https://${DOMAIN_NAME:?Set DOMAIN_NAME in /etc/lucabrasi/.env.production}
+      APP_STOREFRONT_URL: https://${DOMAIN_NAME}
+      APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-https://${DOMAIN_NAME},https://www.${DOMAIN_NAME}}
       APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@lucabrasiinternational.com}
       APP_ADMIN_NAME: ${APP_ADMIN_NAME:-Luca Brasi Admin}
-      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Set APP_ADMIN_PASSWORD in .env}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Set strong APP_ADMIN_PASSWORD in /etc/lucabrasi/.env.production}
+      APP_ADMIN_TOTP_SECRET: ${APP_ADMIN_TOTP_SECRET:-}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      TZ: Asia/Kolkata
     volumes:
       - /var/lib/lucabrasi/uploads:/var/lib/lucabrasi/uploads
     expose:
       - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  storefront:
+    image: ${STOREFRONT_IMAGE:-ghcr.io/codingnoobno1/lucabrasi-storefront}:${STOREFRONT_IMAGE_TAG:?Set immutable STOREFRONT_IMAGE_TAG (e.g. sha-abcdef123456)}
+    container_name: lucabrasi-storefront
+    restart: unless-stopped
+    mem_limit: 640m
+    cpus: 0.75
+    logging: *default-logging
+    networks:
+      - proxy_net
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NODE_OPTIONS: "--max-old-space-size=384"
+      INTERNAL_API_BASE_URL: http://backend:8080
+      NEXT_PUBLIC_SITE_URL: https://${DOMAIN_NAME}
+      NEXT_PUBLIC_API_BASE_URL: ""
+      NEXT_PUBLIC_ADMIN_URL: /admin
+      NEXT_PUBLIC_STRICT_BACKEND: "true"
+      NEXT_PUBLIC_WHATSAPP_NUMBER: ${NEXT_PUBLIC_WHATSAPP_NUMBER:-919999999999}
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
 
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2.9-alpine
+    container_name: lucabrasi-caddy
     restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.50
+    logging: *default-logging
+    networks:
+      - proxy_net
     depends_on:
-      - api
+      backend:
+        condition: service_healthy
+      storefront:
+        condition: service_healthy
     environment:
-      API_DOMAIN: ${API_DOMAIN:-:80}
+      DOMAIN_NAME: ${DOMAIN_NAME:?Set DOMAIN_NAME in /etc/lucabrasi/.env.production}
       ACME_EMAIL: ${ACME_EMAIL:-lucabrasiinternational@gmail.com}
     ports:
       - "80:80"
@@ -72,3 +175,10 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - /var/lib/lucabrasi/caddy_data:/data
       - /var/lib/lucabrasi/caddy_config:/config
+      - /var/lib/lucabrasi/logs:/var/log/caddy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2019/config/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

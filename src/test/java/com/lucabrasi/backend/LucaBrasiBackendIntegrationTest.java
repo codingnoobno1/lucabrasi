@@ -1,6 +1,8 @@
 package com.lucabrasi.backend;
 
+import com.lucabrasi.backend.config.TotpUtil;
 import com.lucabrasi.backend.service.RazorpayGatewayService;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -12,6 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -167,12 +170,72 @@ class LucaBrasiBackendIntegrationTest {
                 .andExpect(jsonPath("$.discountPercent").value(15))
                 .andExpect(jsonPath("$.discountAmountRupees").value(750));
 
-        // Upload image directly into on-VM media store
+        // Upload image directly into configured media store
         MockMultipartFile photo = new MockMultipartFile("file", "front.jpg", "image/jpeg", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00});
         mockMvc.perform(multipart("/admin/products/1/media")
                         .file(photo)
                         .param("altText", "Front angle")
                         .with(csrf()))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("success"));
+
+        // Spoofed file bytes claiming image/jpeg must be rejected by magic-byte validation
+        MockMultipartFile spoofed = new MockMultipartFile("file", "evil.jpg", "image/jpeg", "<html>not-a-jpeg</html>".getBytes());
+        mockMvc.perform(multipart("/admin/products/1/media")
+                        .file(spoofed)
+                        .param("altText", "Spoofed")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("error"));
+    }
+
+    @Test
+    void orderIdempotencyKeyBackupMediaBlockingAndTotpWork() throws Exception {
+        String orderJson = """
+                {
+                  "idempotencyKey": "idem-order-test-001",
+                  "customerName": "Vikram Singh",
+                  "customerEmail": "vikram@example.com",
+                  "customerPhone": "9876501234",
+                  "shippingAddress": "22 Model Town",
+                  "city": "Yamuna Nagar",
+                  "state": "Haryana",
+                  "pincode": "135001",
+                  "paymentMethod": "UPI",
+                  "items": [
+                    {"productSlug":"bravura-oxford-oxblood","size":"9","colour":"Oxblood","quantity":1}
+                  ]
+                }
+                """;
+        String firstBody = mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderJson))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String firstCode = firstBody.replaceAll(".*\"orderCode\":\"([^\"]+)\".*", "$1");
+
+        // Replay with identical idempotency key returns the exact same orderCode (no duplicate order)
+        mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.orderCode").value(firstCode));
+
+        // Second distinct pending order (also with null razorpay_order_id) must succeed cleanly
+        mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderJson.replace("idem-order-test-001", "idem-order-test-002")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.orderCode", not(equalTo(firstCode))));
+
+        // Private backup container path must never be exposed via /media
+        mockMvc.perform(get("/media/database-backups/latest.dump"))
+                .andExpect(status().isNotFound());
+
+        // RFC 6238 TOTP generation and verification
+        String secret = "JBSWY3DPEHPK3PXP";
+        String otp = TotpUtil.generateCode(secret, Instant.now().getEpochSecond() / 30L);
+        assertTrue(TotpUtil.verifyCode(secret, otp));
+        assertFalse(TotpUtil.verifyCode(secret, "000000"));
     }
 }

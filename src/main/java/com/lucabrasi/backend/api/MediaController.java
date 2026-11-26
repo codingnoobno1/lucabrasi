@@ -24,6 +24,9 @@ public class MediaController {
 
     @GetMapping("/{folder}/{filename}")
     public ResponseEntity<Resource> serveMedia(@PathVariable String folder, @PathVariable String filename) {
+        if ("database-backups".equalsIgnoreCase(folder) || folder.contains("backup")) {
+            return ResponseEntity.notFound().build();
+        }
         Resource resource = mediaStorageService.loadAsResource(folder, filename);
         if (resource == null) {
             return ResponseEntity.notFound().build();
@@ -31,6 +34,7 @@ public class MediaController {
         MediaType contentType = MediaTypeFactory.getMediaType(filename).orElse(MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok()
                 .contentType(contentType)
+                .header("X-Content-Type-Options", "nosniff")
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePublic())
                 .body(resource);
     }

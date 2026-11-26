@@ -39,7 +39,12 @@ public class AdminSettingsController {
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
         model.addAttribute("settings", settingsService.get());
         model.addAttribute("themes", THEMES);
+        model.addAttribute("mediaProvider", properties.getMedia().getProvider());
         model.addAttribute("mediaStorageDir", properties.getMedia().getStorageDir());
+        model.addAttribute("azureStorageAccount", properties.getMedia().getAzure().getAccountName());
+        model.addAttribute("azureImagesContainer", properties.getMedia().getAzure().getContainerImages());
+        model.addAttribute("azureVideosContainer", properties.getMedia().getAzure().getContainerVideos());
+        model.addAttribute("adminTotpEnabled", properties.getAdmin().getTotpSecret() != null && !properties.getAdmin().getTotpSecret().isBlank());
         model.addAttribute("razorpayConfigured", properties.getRazorpay().isConfigured());
         return "admin/settings";
     }

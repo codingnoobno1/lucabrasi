@@ -18,11 +18,20 @@ public class ProductMedia {
     @Column(nullable = false, length = 500)
     private String url;
 
+    @Column(name = "blob_name", length = 300)
+    private String blobName;
+
     @Column(name = "alt_text", length = 200)
     private String altText;
 
     @Column(name = "media_type", nullable = false, length = 20)
     private String mediaType = "IMAGE";
+
+    @Column(name = "content_type", length = 100)
+    private String contentType;
+
+    @Column(name = "file_size_bytes")
+    private Long fileSizeBytes;
 
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 0;
@@ -36,10 +45,16 @@ public class ProductMedia {
     public void setProduct(Product product) { this.product = product; }
     public String getUrl() { return url; }
     public void setUrl(String url) { this.url = url; }
+    public String getBlobName() { return blobName; }
+    public void setBlobName(String blobName) { this.blobName = blobName; }
     public String getAltText() { return altText; }
     public void setAltText(String altText) { this.altText = altText; }
     public String getMediaType() { return mediaType; }
     public void setMediaType(String mediaType) { this.mediaType = mediaType; }
+    public String getContentType() { return contentType; }
+    public void setContentType(String contentType) { this.contentType = contentType; }
+    public Long getFileSizeBytes() { return fileSizeBytes; }
+    public void setFileSizeBytes(Long fileSizeBytes) { this.fileSizeBytes = fileSizeBytes; }
     public Integer getSortOrder() { return sortOrder; }
     public void setSortOrder(Integer sortOrder) { this.sortOrder = sortOrder; }
     public Instant getCreatedAt() { return createdAt; }

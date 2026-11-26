@@ -45,8 +45,11 @@
 
         <section class="card">
             <h2>Infrastructure Diagnostics</h2>
-            <p style="margin:4px 0">On-VM Media Directory: <code th:text="${mediaStorageDir}"></code></p>
-            <p style="margin:4px 0">Razorpay Payment Gateway: <strong th:text="${razorpayConfigured} ? 'CONFIGURED' : 'NOT CONFIGURED (set RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in VM .env)'"></strong></p>
+            <p style="margin:4px 0">Media Storage Provider: <strong th:text="${mediaProvider}"></strong></p>
+            <p style="margin:4px 0" th:if="${mediaProvider == 'local'}">On-VM Media Directory: <code th:text="${mediaStorageDir}"></code></p>
+            <p style="margin:4px 0" th:if="${mediaProvider == 'azure'}">Azure Blob Account: <code th:text="${azureStorageAccount}"></code> (containers: <code th:text="${azureImagesContainer}"></code>, <code th:text="${azureVideosContainer}"></code>)</p>
+            <p style="margin:4px 0">Admin TOTP MFA: <strong th:text="${adminTotpEnabled} ? 'ENABLED' : 'OPTIONAL (set APP_ADMIN_TOTP_SECRET to require 6-digit OTP)'"></strong></p>
+            <p style="margin:4px 0">Razorpay Payment Gateway: <strong th:text="${razorpayConfigured} ? 'CONFIGURED' : 'NOT CONFIGURED (set RAZORPAY_KEY_ID &amp; RAZORPAY_KEY_SECRET in VM .env)'"></strong></p>
         </section>
     </main>
 </div>

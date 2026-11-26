@@ -57,9 +57,28 @@ public class OrderService {
             throw new IllegalArgumentException("Order must contain at least one product item.");
         }
 
+        // Duplicate order protection via client idempotency key
+        if (req.idempotencyKey() != null && !req.idempotencyKey().isBlank()) {
+            var existing = orderRepository.findByIdempotencyKey(req.idempotencyKey().trim());
+            if (existing.isPresent()) {
+                CustomerOrder prev = existing.get();
+                boolean configured = razorpayGatewayService.isConfigured() && prev.getRazorpayOrderId() != null;
+                return new StorefrontDtos.CreateOrderResponse(
+                        prev.getOrderCode(), configured, configured ? razorpayGatewayService.keyId() : null,
+                        prev.getRazorpayOrderId(), prev.getTotalPaise(), prev.getCurrency(),
+                        prev.getSubtotalRupees(), prev.getDiscountRupees(), prev.getDeliveryRupees(), prev.getTotalRupees(),
+                        prev.getCouponCode(), "Existing pending order resumed safely (idempotent replay)."
+                );
+            }
+        }
+
         StoreSettings settings = settingsService.get();
         CustomerOrder order = new CustomerOrder();
         order.setOrderCode("LBI-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        if (req.idempotencyKey() != null && !req.idempotencyKey().isBlank()) {
+            order.setIdempotencyKey(req.idempotencyKey().trim());
+        }
+        order.setCurrency("INR");
         order.setCustomerName(req.customerName().trim());
         order.setCustomerEmail(req.customerEmail().trim());
         order.setCustomerPhone(req.customerPhone().trim());
@@ -200,8 +219,13 @@ public class OrderService {
             paymentEventRepository.save(evt);
 
             if ("payment.captured".equalsIgnoreCase(eventType) && !rzpOrderId.isBlank()) {
+                long paidAmountPaise = paymentEntity.path("amount").asLong(-1L);
+                String paidCurrency = paymentEntity.path("currency").asText("");
                 orderRepository.findByRazorpayOrderId(rzpOrderId).ifPresent(order -> {
-                    if (!"PAID".equals(order.getPaymentStatus())) {
+                    boolean amountMatches = paidAmountPaise < 0 || paidAmountPaise == order.getTotalPaise();
+                    boolean currencyMatches = paidCurrency.isBlank()
+                            || paidCurrency.equalsIgnoreCase(order.getCurrency() == null ? "INR" : order.getCurrency());
+                    if (amountMatches && currencyMatches && !"PAID".equals(order.getPaymentStatus())) {
                         order.setPaymentStatus("PAID");
                         order.setRazorpayPaymentId(rzpPaymentId);
                         orderRepository.save(order);
@@ -210,6 +234,7 @@ public class OrderService {
                 });
             } else if ("payment.failed".equalsIgnoreCase(eventType) && !rzpOrderId.isBlank()) {
                 orderRepository.findByRazorpayOrderId(rzpOrderId).ifPresent(order -> {
+                    // Never downgrade an already PAID order
                     if ("PENDING".equals(order.getPaymentStatus())) {
                         order.setPaymentStatus("FAILED");
                         orderRepository.save(order);

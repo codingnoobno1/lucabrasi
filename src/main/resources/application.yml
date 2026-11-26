@@ -1,6 +1,14 @@
 server:
   port: ${SERVER_PORT:8080}
+  shutdown: graceful
   forward-headers-strategy: framework
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
   compression:
     enabled: true
     mime-types: application/json,text/html,text/css,application/javascript,image/svg+xml
@@ -8,14 +16,19 @@ server:
 spring:
   application:
     name: lucabrasi-backend
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/lucabrasi}
     username: ${DB_USERNAME:lucabrasi}
     password: ${DB_PASSWORD:lucabrasi}
     hikari:
-      maximum-pool-size: ${DB_MAX_POOL_SIZE:8}
+      maximum-pool-size: ${DB_MAX_POOL_SIZE:10}
       minimum-idle: 2
       connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
   jpa:
     open-in-view: false
     hibernate:
@@ -38,29 +51,44 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health
   endpoint:
     health:
-      show-details: when_authorized
+      show-details: never
+      probes:
+        enabled: true
 
 springdoc:
-  swagger-ui:
-    path: /swagger-ui.html
   api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
     path: /v3/api-docs
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /swagger-ui.html
 
 app:
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}
   storefront-url: ${APP_STOREFRONT_URL:http://localhost:3000}
   cors-origins: ${APP_CORS_ORIGINS:http://localhost:3000}
   media:
+    provider: ${MEDIA_STORAGE_PROVIDER:local}
     storage-dir: ${APP_MEDIA_STORAGE_DIR:./data/uploads}
     max-image-bytes: 10485760
     max-video-bytes: 52428800
+    azure:
+      account-name: ${AZURE_STORAGE_ACCOUNT_NAME:}
+      endpoint: ${AZURE_STORAGE_ENDPOINT:}
+      container-images: ${AZURE_STORAGE_CONTAINER_IMAGES:product-images}
+      container-videos: ${AZURE_STORAGE_CONTAINER_VIDEOS:product-videos}
+      container-banners: ${AZURE_STORAGE_CONTAINER_BANNERS:promotional-banners}
+      public-base-url: ${AZURE_STORAGE_PUBLIC_BASE_URL:}
   admin:
     bootstrap-email: ${APP_ADMIN_EMAIL:admin@lucabrasiinternational.com}
     bootstrap-name: ${APP_ADMIN_NAME:Store Administrator}
     bootstrap-password: ${APP_ADMIN_PASSWORD:ChangeMe@LucaBrasi2026!}
+    totp-secret: ${APP_ADMIN_TOTP_SECRET:}
+    login-max-attempts: ${APP_ADMIN_LOGIN_MAX_ATTEMPTS:8}
+    login-window-minutes: ${APP_ADMIN_LOGIN_WINDOW_MINUTES:15}
   razorpay:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}

@@ -35,22 +35,61 @@ public class AppProperties {
     public void setRazorpay(Razorpay razorpay) { this.razorpay = razorpay; }
 
     public static class Media {
+        private String provider = "local";
         private String storageDir = "./data/uploads";
         private long maxImageBytes = 10_485_760L;
         private long maxVideoBytes = 52_428_800L;
+        private AzureBlob azure = new AzureBlob();
 
+        public String getProvider() { return provider; }
+        public void setProvider(String provider) { this.provider = provider; }
         public String getStorageDir() { return storageDir; }
         public void setStorageDir(String storageDir) { this.storageDir = storageDir; }
         public long getMaxImageBytes() { return maxImageBytes; }
         public void setMaxImageBytes(long maxImageBytes) { this.maxImageBytes = maxImageBytes; }
         public long getMaxVideoBytes() { return maxVideoBytes; }
         public void setMaxVideoBytes(long maxVideoBytes) { this.maxVideoBytes = maxVideoBytes; }
+        public AzureBlob getAzure() { return azure; }
+        public void setAzure(AzureBlob azure) { this.azure = azure; }
+    }
+
+    public static class AzureBlob {
+        private String accountName = "";
+        private String endpoint = "";
+        private String containerImages = "product-images";
+        private String containerVideos = "product-videos";
+        private String containerBanners = "promotional-banners";
+        private String publicBaseUrl = "";
+
+        public String resolvedEndpoint() {
+            if (endpoint != null && !endpoint.isBlank()) return endpoint.replaceAll("/+$", "");
+            if (accountName != null && !accountName.isBlank()) {
+                return "https://" + accountName.trim() + ".blob.core.windows.net";
+            }
+            return "";
+        }
+
+        public String getAccountName() { return accountName; }
+        public void setAccountName(String accountName) { this.accountName = accountName; }
+        public String getEndpoint() { return endpoint; }
+        public void setEndpoint(String endpoint) { this.endpoint = endpoint; }
+        public String getContainerImages() { return containerImages; }
+        public void setContainerImages(String containerImages) { this.containerImages = containerImages; }
+        public String getContainerVideos() { return containerVideos; }
+        public void setContainerVideos(String containerVideos) { this.containerVideos = containerVideos; }
+        public String getContainerBanners() { return containerBanners; }
+        public void setContainerBanners(String containerBanners) { this.containerBanners = containerBanners; }
+        public String getPublicBaseUrl() { return publicBaseUrl; }
+        public void setPublicBaseUrl(String publicBaseUrl) { this.publicBaseUrl = publicBaseUrl; }
     }
 
     public static class Admin {
         private String bootstrapEmail = "admin@lucabrasiinternational.com";
         private String bootstrapName = "Store Administrator";
         private String bootstrapPassword = "ChangeMe@LucaBrasi2026!";
+        private String totpSecret = "";
+        private int loginMaxAttempts = 8;
+        private int loginWindowMinutes = 15;
 
         public String getBootstrapEmail() { return bootstrapEmail; }
         public void setBootstrapEmail(String bootstrapEmail) { this.bootstrapEmail = bootstrapEmail; }
@@ -58,6 +97,12 @@ public class AppProperties {
         public void setBootstrapName(String bootstrapName) { this.bootstrapName = bootstrapName; }
         public String getBootstrapPassword() { return bootstrapPassword; }
         public void setBootstrapPassword(String bootstrapPassword) { this.bootstrapPassword = bootstrapPassword; }
+        public String getTotpSecret() { return totpSecret; }
+        public void setTotpSecret(String totpSecret) { this.totpSecret = totpSecret; }
+        public int getLoginMaxAttempts() { return loginMaxAttempts; }
+        public void setLoginMaxAttempts(int loginMaxAttempts) { this.loginMaxAttempts = loginMaxAttempts; }
+        public int getLoginWindowMinutes() { return loginWindowMinutes; }
+        public void setLoginWindowMinutes(int loginWindowMinutes) { this.loginWindowMinutes = loginWindowMinutes; }
     }
 
     public static class Razorpay {

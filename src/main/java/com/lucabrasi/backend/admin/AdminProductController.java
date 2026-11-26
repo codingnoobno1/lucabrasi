@@ -125,7 +125,7 @@ public class AdminProductController {
             RedirectAttributes ra) {
         try {
             catalogService.uploadProductMedia(id, file, altText, makePrimary);
-            ra.addFlashAttribute("success", "Uploaded media directly to on-VM image store.");
+            ra.addFlashAttribute("success", "Uploaded media successfully to configured storage backend.");
         } catch (Exception ex) {
             ra.addFlashAttribute("error", "Media upload failed: " + ex.getMessage());
         }

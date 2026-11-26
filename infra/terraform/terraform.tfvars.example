@@ -1,8 +1,36 @@
-project_name   = "lucabrasi"
-environment    = "prod"
-location       = "centralindia"
-# Standard_B1ms (1 vCPU, 2 GiB RAM, ~$15/mo) recommended; or Standard_B1s (1 vCPU, 1 GiB RAM, Free-Tier eligible)
-vm_size        = "Standard_B1ms"
-os_disk_type   = "StandardSSD_LRS"
-ssh_public_key = "ssh-ed25519 REPLACE_WITH_YOUR_PUBLIC_KEY tushar@lucabrasi"
-admin_ssh_cidr = "REPLACE_WITH_YOUR_PUBLIC_IP/32"
+# Luca Brasi International — Production Azure Terraform Variables Example
+# Copy to terraform.tfvars (gitignored — NEVER commit real IPs/keys/tfvars).
+# Verified against live Azure subscription discovery (reports/selected-infrastructure.json).
+
+subscription_id = "69c3129e-7042-4dd1-9603-a2a8070380f9"
+project_name    = "lucabrasi"
+environment     = "prod"
+
+# Verified optimal Indian region (Central India — Pune)
+location = "centralindia"
+
+# Primary verified candidate: Standard_B2als_v2 (2 vCPU, 4 GiB RAM, x64, INR 3,151.40/mo incl. 18% GST)
+# Alternative ultra-low-cost Arm64 candidate: vm_size = "Standard_B2pls_v2", vm_architecture = "Arm64" (INR 2,970.93/mo incl. 18% GST)
+vm_size           = "Standard_B2als_v2"
+vm_architecture   = "x64"
+availability_zone = "1"
+
+domain_name = "lucabrasiinternational.com"
+
+# Key-only SSH access (NEVER use 0.0.0.0/0 — replace with your office/home static IP /32)
+admin_username          = "lucabrasiops"
+admin_ssh_public_key    = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIREPLACE_WITH_YOUR_REAL_PUBLIC_KEY lucabrasi-admin"
+admin_ssh_allowed_cidrs = ["203.0.113.10/32"]
+
+# 32 GiB OS SSD + 32 GiB Separate Persistent Data Disk SSD (/var/lib/lucabrasi)
+# Costs INR 502.80/mo total (identical to a single 64 GiB E6 SSD) while isolating PostgreSQL data!
+os_disk_size_gb          = 32
+data_disk_size_gb        = 32
+storage_replication_type = "LRS"
+
+# Mandatory cost guardrail & features
+monthly_budget_inr      = 3500
+budget_contact_emails   = ["lucabrasiinternational@gmail.com"]
+enable_blob_storage     = true
+enable_managed_identity = true
+enable_cost_alerts      = true

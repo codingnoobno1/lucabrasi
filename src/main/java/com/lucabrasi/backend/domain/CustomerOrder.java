@@ -16,6 +16,12 @@ public class CustomerOrder {
     @Column(name = "order_code", nullable = false, unique = true, length = 40)
     private String orderCode;
 
+    @Column(name = "idempotency_key", unique = true, length = 80)
+    private String idempotencyKey;
+
+    @Column(nullable = false, length = 10)
+    private String currency = "INR";
+
     @Column(name = "customer_name", nullable = false, length = 150)
     private String customerName;
 
@@ -106,6 +112,10 @@ public class CustomerOrder {
     public void setId(Long id) { this.id = id; }
     public String getOrderCode() { return orderCode; }
     public void setOrderCode(String orderCode) { this.orderCode = orderCode; }
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
+    public String getCurrency() { return currency; }
+    public void setCurrency(String currency) { this.currency = currency; }
     public String getCustomerName() { return customerName; }
     public void setCustomerName(String customerName) { this.customerName = customerName; }
     public String getCustomerEmail() { return customerEmail; }

@@ -5,7 +5,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Storage abstraction for product images and videos.
- * Currently backed by local on-VM disk storage; swap to Azure Blob Storage later without touching controllers.
+ * Switch between local VM disk (MEDIA_STORAGE_PROVIDER=local) and Azure Blob Storage (MEDIA_STORAGE_PROVIDER=azure).
  */
 public interface MediaStorageService {
 
@@ -13,7 +13,7 @@ public interface MediaStorageService {
 
     Resource loadAsResource(String folder, String filename);
 
-    void delete(String relativeMediaUrl);
+    void delete(String relativeMediaUrl, String blobName);
 
-    record StoredMedia(String relativeUrl, String mediaType, String contentType, long sizeBytes) {}
+    record StoredMedia(String deliveryUrl, String blobName, String mediaType, String contentType, long sizeBytes) {}
 }

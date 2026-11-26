@@ -119,6 +119,7 @@ public final class StorefrontDtos {
             @NotBlank @Pattern(regexp = "^[1-9][0-9]{5}$", message = "Enter a valid 6-digit Indian PIN code") String pincode,
             String paymentMethod,
             String couponCode,
+            @Size(max = 80) String idempotencyKey,
             @NotEmpty @Valid List<OrderItemRequest> items
     ) {}
 

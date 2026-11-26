@@ -9,10 +9,14 @@ target/
 .vscode/
 .DS_Store
 Thumbs.db
+__pycache__/
+*.pyc
 
 # Runtime & secrets
 .env
-.env.local
+.env.*
+!.env.example
+!.env.production.example
 data/
 uploads/
 *.log
@@ -21,7 +25,10 @@ uploads/
 .terraform/
 *.tfstate
 *.tfstate.*
-terraform.tfvars
+*.tfvars
+!terraform.tfvars.example
+tfplan.out
+reports/terraform-outputs.json
 crash.log
 *.pem
 *.key

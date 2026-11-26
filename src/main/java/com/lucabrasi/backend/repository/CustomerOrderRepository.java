@@ -10,6 +10,7 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     List<CustomerOrder> findAllByOrderByCreatedAtDesc();
     List<CustomerOrder> findTop8ByOrderByCreatedAtDesc();
     Optional<CustomerOrder> findByOrderCodeIgnoreCase(String orderCode);
+    Optional<CustomerOrder> findByIdempotencyKey(String idempotencyKey);
     Optional<CustomerOrder> findByRazorpayOrderId(String razorpayOrderId);
 
     @Query("SELECT COALESCE(SUM(o.totalPaise), 0) FROM CustomerOrder o WHERE o.paymentStatus = 'PAID'")

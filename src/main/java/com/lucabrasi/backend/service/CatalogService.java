@@ -126,17 +126,20 @@ public class CatalogService {
         MediaStorageService.StoredMedia stored = mediaStorageService.store(file, "products");
 
         if ("VIDEO".equals(stored.mediaType())) {
-            product.setVideoUrl(stored.relativeUrl());
+            product.setVideoUrl(stored.deliveryUrl());
             productRepository.save(product);
         } else if (makePrimary) {
-            product.setPrimaryImageUrl(stored.relativeUrl());
+            product.setPrimaryImageUrl(stored.deliveryUrl());
             productRepository.save(product);
         }
 
         List<ProductMedia> existing = mediaRepository.findByProductIdOrderBySortOrderAscIdAsc(productId);
         ProductMedia media = new ProductMedia();
         media.setProduct(product);
-        media.setUrl(stored.relativeUrl());
+        media.setUrl(stored.deliveryUrl());
+        media.setBlobName(stored.blobName());
+        media.setContentType(stored.contentType());
+        media.setFileSizeBytes(stored.sizeBytes());
         media.setAltText(altText != null && !altText.isBlank() ? altText.trim() : product.getName());
         media.setMediaType(stored.mediaType());
         media.setSortOrder(existing.size());
@@ -151,8 +154,9 @@ public class CatalogService {
             throw new IllegalArgumentException("Media does not belong to this product.");
         }
         String url = media.getUrl();
+        String blobName = media.getBlobName();
         mediaRepository.delete(media);
-        mediaStorageService.delete(url);
+        mediaStorageService.delete(url, blobName);
     }
 
     @Transactional

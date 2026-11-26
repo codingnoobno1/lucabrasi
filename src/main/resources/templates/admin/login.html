@@ -17,9 +17,11 @@
             </div>
         </div>
         <h1>Administrator Sign In</h1>
-        <p>Manage products, on-VM imagery, daily pricing offers, 20 dealer coupons, orders, and partner enquiries.</p>
+        <p>Manage products, Azure Blob media, daily pricing offers, 20 dealer coupons, orders, and partner enquiries.</p>
 
         <div th:if="${param.error}" class="alert alert-err">Invalid email or password.</div>
+        <div th:if="${param.mfa}" class="alert alert-err">Invalid 6-digit authenticator code.</div>
+        <div th:if="${param.ratelimited}" class="alert alert-err">Too many sign-in attempts. Please wait 15 minutes before retrying.</div>
         <div th:if="${param.logout}" class="alert alert-ok">You have signed out safely.</div>
 
         <form th:action="@{/admin/login}" method="post">
@@ -30,6 +32,10 @@
             <label class="field">
                 Password
                 <input type="password" name="password" required placeholder="••••••••••••"/>
+            </label>
+            <label class="field">
+                Authenticator OTP (required when TOTP MFA is enabled)
+                <input type="text" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code (optional unless MFA active)"/>
             </label>
             <button type="submit" class="btn btn-primary">Sign In to Console</button>
         </form>

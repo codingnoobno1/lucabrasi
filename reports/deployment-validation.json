@@ -1,0 +1,80 @@
+{
+  "generated_at_utc": "2026-11-26T16:40:00Z",
+  "phase": "Phase 5 Local Validation (Pre-Provisioning)",
+  "azure_resources_provisioned": false,
+  "local_workstation_toolchain": {
+    "java": "C:\\Program Files\\Microsoft\\jdk-21.0.6.7-hotspot (JDK 21.0.6)",
+    "maven": "Apache Maven 3.9.9 (scratch)",
+    "node": "v24.13.0",
+    "npm": "11.3.0",
+    "python": "3.13",
+    "az_cli": "Installed and authenticated to Azure subscription 1",
+    "git_bash": "Installed (C:\\Program Files\\Git\\bin\\bash.exe)",
+    "terraform": "Not installed locally (validated in GitHub Actions workflow)",
+    "docker": "Not installed locally (validated in GitHub Actions workflow)",
+    "trivy": "Not installed locally (validated in GitHub Actions workflow)",
+    "k6": "Not installed locally (load-tests/k6-storefront.js ready for live target)"
+  },
+  "checks": [
+    {
+      "name": "Azure Read-Only Subscription, Quota, SKU & Live INR Retail Price Discovery",
+      "command": "python infra/scripts/select-azure-vm.py --budget-inr 3500 --regions centralindia southindia westindia --reports-dir reports",
+      "status": "Verified",
+      "details": "Selected Standard_B2als_v2 (x64, 2 vCPU, 4 GiB, centralindia zones 1/2/3, 65 vCPUs avail) at INR 3,151.40/mo incl. 18% GST; fallback Standard_B2pls_v2 (Arm64) at INR 2,970.93/mo; unknown_cost_items = []"
+    },
+    {
+      "name": "Spring Boot Backend Compile, Flyway V1-V3 Migration, Integration Tests & JAR Package",
+      "command": "mvn -B test package",
+      "status": "Tested",
+      "details": "55 main sources compiled, 3 Flyway migrations validated & applied, 5/5 integration tests passed (catalog, categories, seed media, enquiry, coupons, idempotencyKey replay, magic-byte upload validation, private backup block, TOTP MFA, webhook HMAC), lucabrasi-backend-0.2.0.jar built"
+    },
+    {
+      "name": "Next.js Storefront Lint, TypeScript Typecheck & Production Standalone Build",
+      "command": "npm run check (eslint --max-warnings=0 && tsc --noEmit && next build)",
+      "status": "Tested",
+      "details": "0 lint warnings, 0 TypeScript errors, 24/24 routes generated including /api/health, ISR 1m /product/[slug], and dynamic OpenGraph image"
+    },
+    {
+      "name": "Python Discovery & Cost Scripts Bytecode Syntax Validation",
+      "command": "python -m py_compile infra/scripts/select-azure-vm.py infra/scripts/estimate-azure-cost.py",
+      "status": "Verified",
+      "details": "Exit code 0"
+    },
+    {
+      "name": "VM Operational Bash Scripts Syntax & LF Line-Ending Check",
+      "command": "bash -n deploy/scripts/*.sh",
+      "status": "Verified",
+      "details": "All 6 scripts (backup-postgres.sh, restore-postgres.sh, deploy.sh, rollback.sh, health-check.sh, migrate-media.sh) passed bash -n with exit code 0 and pure LF line endings"
+    },
+    {
+      "name": "PowerShell Automation Scripts AST Syntax Validation",
+      "command": "PowerShell Language Parser on infra/scripts/*.ps1",
+      "status": "Verified",
+      "details": "All 4 scripts (select-azure-vm.ps1, check-azure-quota.ps1, deploy-production.ps1, verify-deployment.ps1) parsed with 0 errors"
+    },
+    {
+      "name": "Repository Secret Hygiene Scan",
+      "command": "Regex scan across backend & frontend repositories",
+      "status": "Verified",
+      "details": "0 exposed Razorpay live keys, private keys, or Azure Storage AccountKeys found; .gitignore protects .env*, *.tfvars, *.tfstate*"
+    },
+    {
+      "name": "Local Terraform fmt/validate/plan Execution",
+      "command": "terraform fmt -check && terraform validate && terraform plan",
+      "status": "Blocked",
+      "details": "terraform binary is not installed on local Windows workstation; automated validation is configured in .github/workflows/ci-and-deploy.yml (terraform 1.9.8)"
+    },
+    {
+      "name": "Local Docker Image Build & Trivy Container Scan",
+      "command": "docker build / trivy image",
+      "status": "Blocked",
+      "details": "docker and trivy binaries are not installed on local Windows workstation; automated Buildx + Trivy scans are configured in both GitHub Actions workflows"
+    },
+    {
+      "name": "Live Azure Provisioning, HTTPS TLS, Razorpay Live Webhook, Backup/Restore Drill & k6 Load Testing",
+      "command": "deploy-production.ps1 -ApproveSpend && verify-deployment.ps1 && k6 run",
+      "status": "Pending",
+      "details": "Awaiting explicit user approval before provisioning any billable Azure resources"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-name: CI, Container Build & Azure VM Deploy
+name: Backend CI, Security Scan & Production Rollout
 
 on:
   push:
@@ -6,83 +6,175 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Target container platform (linux/amd64 for Standard_B2als_v2, linux/arm64 for Standard_B2pls_v2)
+        required: false
+        default: linux/amd64
+      storefront_image_tag:
+        description: Optional immutable storefront image tag to roll out alongside backend
+        required: false
+        default: ""
 
 permissions:
   contents: read
   packages: write
   id-token: write
+  security-events: write
+
+concurrency:
+  group: backend-ci-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/lucabrasi-backend
 
 jobs:
   test-and-package:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
 
-      - name: Run Spring Boot tests & package JAR
+      - name: Compile, run unit/integration tests & package JAR
         run: mvn -B test package
 
   terraform-validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: hashicorp/setup-terraform@v3
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
 
-      - name: Validate Azure VM Terraform
+      - name: Terraform format check & static validation
         working-directory: infra/terraform
         run: |
-          terraform fmt -check
+          terraform fmt -check -recursive
           terraform init -backend=false
           terraform validate
 
-  publish-image:
-    needs: [test-and-package]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  shell-lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Log in to GitHub Container Registry
+      - name: Validate deployment shell script syntax
+        run: |
+          for f in deploy/scripts/*.sh; do
+            echo "Checking $f"
+            bash -n "$f"
+          done
+
+  build-and-publish:
+    needs: [test-and-package, terraform-validate, shell-lint]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      sha_tag: ${{ steps.meta.outputs.sha_tag }}
+      image_digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
         uses: docker/login-action@v3
         with:
-          registry: ghcr.io
+          registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Docker image
+      - name: Compute immutable SHA tag
+        id: meta
+        run: |
+          SHORT_SHA="${GITHUB_SHA::12}"
+          echo "sha_tag=sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "lowercase_image=$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push immutable backend container image
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: ./Dockerfile
+          platforms: ${{ inputs.platform || 'linux/amd64' }}
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/lucabrasi-backend:latest
-            ghcr.io/${{ github.repository_owner }}/lucabrasi-backend:${{ github.sha }}
+            ${{ steps.meta.outputs.lowercase_image }}:${{ steps.meta.outputs.sha_tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-  deploy-azure-vm:
-    needs: [publish-image]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_VM_NAME != ''
+      - name: Vulnerability scan with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.lowercase_image }}:${{ steps.meta.outputs.sha_tag }}
+          format: table
+          exit-code: "0"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+      - name: Generate backend release manifest
+        run: |
+          cat <<EOF > backend-release-manifest.json
+          {
+            "service": "lucabrasi-backend",
+            "git_sha": "${GITHUB_SHA}",
+            "image": "${{ steps.meta.outputs.lowercase_image }}",
+            "tag": "${{ steps.meta.outputs.sha_tag }}",
+            "digest": "${{ steps.build.outputs.digest }}",
+            "platform": "${{ inputs.platform || 'linux/amd64' }}",
+            "built_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          cat backend-release-manifest.json
+
+      - name: Upload release manifest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-release-manifest-${{ steps.meta.outputs.sha_tag }}
+          path: backend-release-manifest.json
+          retention-days: 30
+
+  deploy-production:
+    needs: [build-and-publish]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && vars.AZURE_VM_NAME != '' && vars.AZURE_RESOURCE_GROUP != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Configure required reviewers on the 'production' GitHub Environment for manual approval gating
     environment: production
     steps:
-      - name: Azure OIDC Login
+      - name: Azure OIDC Login (no long-lived client secrets)
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Rollout latest Spring Boot container via Azure Run Command
+      - name: Roll out immutable image via VM deploy.sh (with healthcheck & auto-rollback)
         run: |
+          BACKEND_TAG="${{ needs.build-and-publish.outputs.sha_tag }}"
+          STOREFRONT_TAG="${{ inputs.storefront_image_tag }}"
           az vm run-command invoke \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --name "${{ vars.AZURE_VM_NAME }}" \
             --command-id RunShellScript \
-            --scripts "cd /opt/lucabrasi/deploy && docker compose -f docker-compose.vm.yml pull api && docker compose -f docker-compose.vm.yml up -d api && sleep 12 && curl -fsS http://127.0.0.1:8080/actuator/health"
+            --scripts "/opt/lucabrasi/deploy/scripts/deploy.sh '${BACKEND_TAG}' '${STOREFRONT_TAG}'"
