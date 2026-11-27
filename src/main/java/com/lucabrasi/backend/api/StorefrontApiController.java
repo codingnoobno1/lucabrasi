@@ -10,6 +10,7 @@ import com.lucabrasi.backend.service.CatalogService;
 import com.lucabrasi.backend.service.CouponService;
 import com.lucabrasi.backend.service.EnquiryService;
 import com.lucabrasi.backend.service.OrderService;
+import com.lucabrasi.backend.service.PartnerOperationsService;
 import com.lucabrasi.backend.service.RazorpayGatewayService;
 import com.lucabrasi.backend.service.ReviewService;
 import com.lucabrasi.backend.service.StoreSettingsService;
@@ -30,6 +31,7 @@ public class StorefrontApiController {
     private final OrderService orderService;
     private final ReviewService reviewService;
     private final EnquiryService enquiryService;
+    private final PartnerOperationsService partnerOpsService;
     private final RazorpayGatewayService razorpayGatewayService;
 
     public StorefrontApiController(
@@ -39,6 +41,7 @@ public class StorefrontApiController {
             OrderService orderService,
             ReviewService reviewService,
             EnquiryService enquiryService,
+            PartnerOperationsService partnerOpsService,
             RazorpayGatewayService razorpayGatewayService) {
         this.settingsService = settingsService;
         this.catalogService = catalogService;
@@ -46,6 +49,7 @@ public class StorefrontApiController {
         this.orderService = orderService;
         this.reviewService = reviewService;
         this.enquiryService = enquiryService;
+        this.partnerOpsService = partnerOpsService;
         this.razorpayGatewayService = razorpayGatewayService;
     }
 
@@ -169,6 +173,54 @@ public class StorefrontApiController {
                 saved.getEnquiryType(),
                 saved.getStatus(),
                 "Thank you. Your enquiry (#" + saved.getId() + ") has been logged with the Luca Brasi International desk."
+        );
+    }
+
+    @GetMapping("/policies/refunds")
+    public List<StorefrontDtos.RefundPolicyDto> activeRefundPolicies() {
+        return partnerOpsService.listActiveRefundPolicies().stream()
+                .map(p -> new StorefrontDtos.RefundPolicyDto(
+                        p.getPolicyCode(), p.getTitle(), p.getCategoryScope(),
+                        p.getReturnWindowDays(), p.getExchangeWindowDays(),
+                        p.getRefundMode(), p.getRestockingFeePercent(),
+                        Boolean.TRUE.equals(p.getRequiresUnwornTags()),
+                        Boolean.TRUE.equals(p.getRequiresBoxIntact()),
+                        p.getConditionsText()))
+                .toList();
+    }
+
+    @GetMapping("/serviceability")
+    public StorefrontDtos.ServiceabilityDto checkServiceability(@RequestParam String pincode) {
+        return partnerOpsService.checkLocationServiceability(pincode);
+    }
+
+    @PostMapping("/collabs")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StorefrontDtos.CollabResponse submitCollab(@Valid @RequestBody StorefrontDtos.CreateCollabRequest req) {
+        var saved = partnerOpsService.submitCollabRequest(
+                req.requesterName(), req.brandOrHandle(), req.email(), req.phone(), req.city(),
+                req.collabType(), req.proposedBudgetOrTier(), req.proposalSummary(), req.portfolioUrl());
+        return new StorefrontDtos.CollabResponse(
+                saved.getRequestCode(),
+                saved.getStatus(),
+                "Collaboration proposal " + saved.getRequestCode() + " received by Luca Brasi International."
+        );
+    }
+
+    @PostMapping("/orders/{orderCode}/refund-request")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StorefrontDtos.RefundRequestResponse submitRefundRequest(
+            @PathVariable String orderCode,
+            @Valid @RequestBody StorefrontDtos.CreateRefundRequest req) {
+        var saved = partnerOpsService.submitRefundRequest(
+                orderCode, req.contact(), req.requestType(), req.reason(), req.policyCode());
+        return new StorefrontDtos.RefundRequestResponse(
+                saved.getRefundCode(),
+                saved.getOrderCode(),
+                saved.getStatus(),
+                saved.getApprovedRupees(),
+                saved.getPolicyCode(),
+                "Refund/exchange request " + saved.getRefundCode() + " logged (" + saved.getStatus() + ")."
         );
     }
 

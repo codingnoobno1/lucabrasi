@@ -17,4 +17,7 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     long sumPaidRevenuePaise();
 
     long countByPaymentStatus(String paymentStatus);
+    long countByAcceptanceStatus(String acceptanceStatus);
+    List<CustomerOrder> findByAssignedBrandPartnerIdOrderByCreatedAtDesc(Long brandPartnerId);
+    List<CustomerOrder> findByAssignedDeliveryPartnerIdOrderByCreatedAtDesc(Long deliveryPartnerId);
 }

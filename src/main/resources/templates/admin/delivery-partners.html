@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Delivery Partners | Luca Brasi Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <span class="kicker">Hyperlocal Riders · Hub Logistics · Pin-Code Serviceability</span>
+                <h1>Delivery Partners (<span th:text="${#lists.size(partners)}"></span>)</h1>
+            </div>
+            <a class="btn" th:href="@{/delivery-partner}">Preview Delivery Portal ↗</a>
+        </div>
+
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+
+        <section class="card">
+            <h2>Onboard Delivery Partner &amp; Provision Rider Portal Login</h2>
+            <form th:action="@{/admin/delivery-partners/save}" method="post" style="display:flex; flex-direction:column; gap:14px">
+                <div class="form-grid">
+                    <label class="field">Rider / Partner Full Name <input type="text" name="fullName" required placeholder="e.g. Rohit Kumar"/></label>
+                    <label class="field">Rider Login Email <input type="email" name="email" required placeholder="rider1@lucabrasi.in"/></label>
+                    <label class="field">Mobile Number <input type="text" name="phone" required placeholder="+919812300001"/></label>
+                    <label class="field">Vehicle / Mode
+                        <select name="vehicleType">
+                            <option th:each="v : ${vehicleTypes}" th:value="${v}" th:text="${v}"></option>
+                        </select>
+                    </label>
+                    <label class="field">Hub City <input type="text" name="hubCity" required placeholder="Yamuna Nagar"/></label>
+                    <label class="field">Serviceable PIN Codes / Prefixes <input type="text" name="serviceablePincodes" required placeholder="135, 133, 134"/></label>
+                    <label class="field">COD Cash-in-Hand Limit (₹) <input type="number" name="codLimitRupees" value="25000" min="0"/></label>
+                    <label class="field">Portal Password (min 8 chars — sets /delivery-partner login) <input type="password" name="portalPassword" minlength="8" placeholder="Set rider password"/></label>
+                </div>
+                <label class="field">Notes <input type="text" name="notes" placeholder="Vehicle reg / shift timings"/></label>
+                <div><button type="submit" class="btn btn-primary">Save Delivery Partner</button></div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>Registered Delivery Partners</h2>
+            <div class="table-wrap" th:if="${!#lists.isEmpty(partners)}">
+                <table>
+                    <thead>
+                    <tr><th>Code &amp; Rider</th><th>Hub &amp; PIN Zones</th><th>Vehicle</th><th>Deliveries</th><th>COD Cash / Limit</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="dp : ${partners}">
+                        <td>
+                            <strong th:text="${dp.fullName}"></strong> (<code th:text="${dp.partnerCode}"></code>)<br/>
+                            <small style="color:var(--text-muted)" th:text="${dp.email} + ' · ' + ${dp.phone}"></small>
+                        </td>
+                        <td>
+                            <span th:text="${dp.hubCity}"></span><br/>
+                            <small style="color:var(--text-muted)" th:text="'PINs: ' + (${dp.serviceablePincodes ?: '-'})"></small>
+                        </td>
+                        <td th:text="${dp.vehicleType}"></td>
+                        <td><strong th:text="${dp.deliveriesCompleted}">0</strong></td>
+                        <td>
+                            <strong th:text="'₹' + ${dp.codCollectedRupees}">₹0</strong>
+                            <small style="color:var(--text-muted)" th:text="' / ₹' + ${dp.codLimitRupees}"></small>
+                        </td>
+                        <td>
+                            <span class="badge" th:classappend="${dp.active} ? 'badge-ok' : 'badge-danger'" th:text="${dp.active} ? 'ACTIVE' : 'INACTIVE'"></span>
+                        </td>
+                        <td style="white-space:nowrap">
+                            <form th:action="@{'/admin/delivery-partners/' + ${dp.id} + '/toggle'}" method="post" style="display:inline">
+                                <button type="submit" class="btn btn-sm" th:text="${dp.active} ? 'Pause' : 'Activate'"></button>
+                            </form>
+                            <form th:if="${dp.codCollectedRupees > 0}" th:action="@{'/admin/delivery-partners/' + ${dp.id} + '/settle-cod'}" method="post" style="display:inline">
+                                <button type="submit" class="btn btn-primary btn-sm">Settle COD</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${#lists.isEmpty(partners)}" style="color:var(--text-muted)">No delivery partners onboarded yet.</p>
+        </section>
+    </main>
+</div>
+</body>
+</html>

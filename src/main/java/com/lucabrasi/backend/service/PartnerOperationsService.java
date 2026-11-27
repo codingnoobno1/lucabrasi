@@ -1,0 +1,569 @@
+package com.lucabrasi.backend.service;
+
+import com.lucabrasi.backend.api.dto.StorefrontDtos;
+import com.lucabrasi.backend.domain.*;
+import com.lucabrasi.backend.repository.*;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.*;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PartnerOperationsService {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final BrandPartnerRepository brandPartnerRepository;
+    private final DeliveryPartnerRepository deliveryPartnerRepository;
+    private final CollabRequestRepository collabRequestRepository;
+    private final RefundPolicyRepository refundPolicyRepository;
+    private final RefundRequestRepository refundRequestRepository;
+    private final CustomerOrderRepository orderRepository;
+    private final AdminUserRepository adminUserRepository;
+    private final DealerCouponRepository couponRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public PartnerOperationsService(
+            BrandPartnerRepository brandPartnerRepository,
+            DeliveryPartnerRepository deliveryPartnerRepository,
+            CollabRequestRepository collabRequestRepository,
+            RefundPolicyRepository refundPolicyRepository,
+            RefundRequestRepository refundRequestRepository,
+            CustomerOrderRepository orderRepository,
+            AdminUserRepository adminUserRepository,
+            DealerCouponRepository couponRepository,
+            PasswordEncoder passwordEncoder) {
+        this.brandPartnerRepository = brandPartnerRepository;
+        this.deliveryPartnerRepository = deliveryPartnerRepository;
+        this.collabRequestRepository = collabRequestRepository;
+        this.refundPolicyRepository = refundPolicyRepository;
+        this.refundRequestRepository = refundRequestRepository;
+        this.orderRepository = orderRepository;
+        this.adminUserRepository = adminUserRepository;
+        this.couponRepository = couponRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    // ==================== BRAND PARTNERS ====================
+
+    @Transactional(readOnly = true)
+    public List<BrandPartner> listBrandPartners() {
+        return brandPartnerRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<BrandPartner> listApprovedBrandPartners() {
+        return brandPartnerRepository.findByStatusOrderByBusinessNameAsc("APPROVED");
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<BrandPartner> findBrandPartnerByEmail(String email) {
+        return brandPartnerRepository.findByEmailIgnoreCase(email);
+    }
+
+    @Transactional
+    public BrandPartner saveBrandPartner(
+            Long id, String businessName, String contactName, String email, String phone,
+            String city, String state, String pincode, String tier, String couponCode,
+            int commissionPercent, String serviceablePincodes, String status, String notes,
+            String portalPassword) {
+        BrandPartner bp = id != null
+                ? brandPartnerRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Brand partner not found: " + id))
+                : new BrandPartner();
+        if (bp.getPartnerCode() == null || bp.getPartnerCode().isBlank()) {
+            bp.setPartnerCode("BP-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        }
+        bp.setBusinessName(businessName.trim());
+        bp.setContactName(contactName.trim());
+        bp.setEmail(email.trim().toLowerCase(Locale.ROOT));
+        bp.setPhone(phone.trim());
+        bp.setCity(city.trim());
+        bp.setState(state != null ? state.trim() : "");
+        bp.setPincode(pincode != null ? pincode.trim() : "");
+        bp.setTier(tier != null && !tier.isBlank() ? tier.trim().toUpperCase(Locale.ROOT) : "STARTER_35K");
+        bp.setCouponCode(couponCode != null && !couponCode.isBlank() ? couponCode.trim().toUpperCase(Locale.ROOT) : null);
+        bp.setCommissionPercent(Math.max(0, Math.min(50, commissionPercent)));
+        bp.setServiceablePincodes(serviceablePincodes != null ? serviceablePincodes.trim() : "");
+        bp.setStatus(status != null && !status.isBlank() ? status.trim().toUpperCase(Locale.ROOT) : "APPROVED");
+        bp.setNotes(notes != null ? notes.trim() : "");
+        BrandPartner saved = brandPartnerRepository.save(bp);
+
+        if (portalPassword != null && !portalPassword.isBlank()) {
+            provisionPortalAccount(saved.getEmail(), saved.getBusinessName(), portalPassword, "ROLE_BRAND_PARTNER",
+                    "APPROVED".equals(saved.getStatus()));
+        } else {
+            syncPortalActiveState(saved.getEmail(), "ROLE_BRAND_PARTNER", "APPROVED".equals(saved.getStatus()));
+        }
+        return saved;
+    }
+
+    @Transactional
+    public BrandPartner updateBrandPartnerStatus(Long id, String status) {
+        BrandPartner bp = brandPartnerRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Brand partner not found: " + id));
+        String clean = status.trim().toUpperCase(Locale.ROOT);
+        bp.setStatus(clean);
+        BrandPartner saved = brandPartnerRepository.save(bp);
+        syncPortalActiveState(saved.getEmail(), "ROLE_BRAND_PARTNER", "APPROVED".equals(clean));
+        return saved;
+    }
+
+    // ==================== DELIVERY PARTNERS ====================
+
+    @Transactional(readOnly = true)
+    public List<DeliveryPartner> listDeliveryPartners() {
+        return deliveryPartnerRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DeliveryPartner> listActiveDeliveryPartners() {
+        return deliveryPartnerRepository.findByActiveTrueOrderByFullNameAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<DeliveryPartner> findDeliveryPartnerByEmail(String email) {
+        return deliveryPartnerRepository.findByEmailIgnoreCase(email);
+    }
+
+    @Transactional
+    public DeliveryPartner saveDeliveryPartner(
+            Long id, String fullName, String email, String phone, String vehicleType,
+            String hubCity, String serviceablePincodes, int codLimitRupees, boolean active,
+            String notes, String portalPassword) {
+        DeliveryPartner dp = id != null
+                ? deliveryPartnerRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Delivery partner not found: " + id))
+                : new DeliveryPartner();
+        if (dp.getPartnerCode() == null || dp.getPartnerCode().isBlank()) {
+            dp.setPartnerCode("DP-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        }
+        dp.setFullName(fullName.trim());
+        dp.setEmail(email.trim().toLowerCase(Locale.ROOT));
+        dp.setPhone(phone.trim());
+        dp.setVehicleType(vehicleType != null && !vehicleType.isBlank() ? vehicleType.trim().toUpperCase(Locale.ROOT) : "BIKE");
+        dp.setHubCity(hubCity.trim());
+        dp.setServiceablePincodes(serviceablePincodes != null ? serviceablePincodes.trim() : "");
+        dp.setCodLimitRupees(Math.max(0, codLimitRupees));
+        dp.setActive(active);
+        dp.setNotes(notes != null ? notes.trim() : "");
+        DeliveryPartner saved = deliveryPartnerRepository.save(dp);
+
+        if (portalPassword != null && !portalPassword.isBlank()) {
+            provisionPortalAccount(saved.getEmail(), saved.getFullName(), portalPassword, "ROLE_DELIVERY_PARTNER",
+                    Boolean.TRUE.equals(saved.getActive()));
+        } else {
+            syncPortalActiveState(saved.getEmail(), "ROLE_DELIVERY_PARTNER", Boolean.TRUE.equals(saved.getActive()));
+        }
+        return saved;
+    }
+
+    @Transactional
+    public DeliveryPartner toggleDeliveryPartner(Long id) {
+        DeliveryPartner dp = deliveryPartnerRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Delivery partner not found: " + id));
+        boolean next = !Boolean.TRUE.equals(dp.getActive());
+        dp.setActive(next);
+        DeliveryPartner saved = deliveryPartnerRepository.save(dp);
+        syncPortalActiveState(saved.getEmail(), "ROLE_DELIVERY_PARTNER", next);
+        return saved;
+    }
+
+    @Transactional
+    public DeliveryPartner settleDeliveryPartnerCod(Long id) {
+        DeliveryPartner dp = deliveryPartnerRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Delivery partner not found: " + id));
+        dp.setCodCollectedRupees(0);
+        return deliveryPartnerRepository.save(dp);
+    }
+
+    // ==================== ORDER ACCEPTANCE & PARTNER DISPATCH ====================
+
+    @Transactional
+    public CustomerOrder acceptOrder(Long orderId, String actorEmail) {
+        CustomerOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        order.setAcceptanceStatus("ACCEPTED");
+        order.setAcceptedBy(actorEmail);
+        order.setAcceptedAt(Instant.now());
+        order.setRejectionReason(null);
+        if ("CANCELLED".equals(order.getFulfillmentStatus())) {
+            order.setFulfillmentStatus("CONFIRMED");
+        }
+        return orderRepository.save(order);
+    }
+
+    @Transactional
+    public CustomerOrder rejectOrder(Long orderId, String actorEmail, String reason) {
+        CustomerOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        order.setAcceptanceStatus("REJECTED");
+        order.setAcceptedBy(actorEmail);
+        order.setAcceptedAt(Instant.now());
+        order.setRejectionReason(reason != null && !reason.isBlank() ? reason.trim() : "Rejected by store operations");
+        order.setFulfillmentStatus("CANCELLED");
+        return orderRepository.save(order);
+    }
+
+    @Transactional
+    public CustomerOrder assignPartnersToOrder(Long orderId, Long brandPartnerId, Long deliveryPartnerId, String actorEmail) {
+        CustomerOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        if ("PENDING_ACCEPTANCE".equals(order.getAcceptanceStatus())) {
+            order.setAcceptanceStatus("ACCEPTED");
+            order.setAcceptedBy(actorEmail);
+            order.setAcceptedAt(Instant.now());
+        }
+        order.setAssignedBrandPartnerId(brandPartnerId);
+        if (deliveryPartnerId != null) {
+            DeliveryPartner dp = deliveryPartnerRepository.findById(deliveryPartnerId)
+                    .orElseThrow(() -> new IllegalArgumentException("Delivery partner not found: " + deliveryPartnerId));
+            boolean changedRider = !Objects.equals(order.getAssignedDeliveryPartnerId(), deliveryPartnerId);
+            order.setAssignedDeliveryPartnerId(dp.getId());
+            if (changedRider || "UNASSIGNED".equals(order.getDeliveryStatus())) {
+                order.setDeliveryStatus("ASSIGNED");
+            }
+            if (order.getDeliveryOtp() == null || order.getDeliveryOtp().isBlank()) {
+                order.setDeliveryOtp(String.format("%04d", 1000 + RANDOM.nextInt(9000)));
+            }
+            order.setCourierName(dp.getFullName() + " (" + dp.getPartnerCode() + ")");
+        } else {
+            order.setAssignedDeliveryPartnerId(null);
+            order.setDeliveryStatus("UNASSIGNED");
+        }
+        return orderRepository.save(order);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CustomerOrder> listOrdersForBrandPartner(BrandPartner bp) {
+        return orderRepository.findByAssignedBrandPartnerIdOrderByCreatedAtDesc(bp.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<CustomerOrder> listOrdersForDeliveryPartner(DeliveryPartner dp) {
+        return orderRepository.findByAssignedDeliveryPartnerIdOrderByCreatedAtDesc(dp.getId());
+    }
+
+    @Transactional
+    public CustomerOrder brandPartnerOrderAction(Long orderId, String actorEmail, boolean isAdmin, String action) {
+        CustomerOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        if (!isAdmin) {
+            BrandPartner bp = brandPartnerRepository.findByEmailIgnoreCase(actorEmail)
+                    .orElseThrow(() -> new IllegalArgumentException("Brand partner profile not found."));
+            if (!Objects.equals(order.getAssignedBrandPartnerId(), bp.getId())) {
+                throw new IllegalArgumentException("This order is not assigned to your brand partner hub.");
+            }
+        }
+        String act = action.trim().toUpperCase(Locale.ROOT);
+        switch (act) {
+            case "ACCEPT_HUB" -> {
+                order.setAcceptanceStatus("ACCEPTED");
+                order.setAcceptedBy(actorEmail);
+                order.setAcceptedAt(Instant.now());
+                order.setFulfillmentStatus("QUALITY_CHECKED");
+            }
+            case "MARK_PACKED" -> order.setFulfillmentStatus("PACKED");
+            default -> throw new IllegalArgumentException("Unsupported brand partner action: " + action);
+        }
+        return orderRepository.save(order);
+    }
+
+    @Transactional
+    public CustomerOrder deliveryPartnerOrderAction(
+            Long orderId, String actorEmail, boolean isAdmin, String action,
+            String suppliedOtp, String proofNote, Integer codCollectedRupees) {
+        CustomerOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        DeliveryPartner dp = null;
+        if (!isAdmin) {
+            dp = deliveryPartnerRepository.findByEmailIgnoreCase(actorEmail)
+                    .orElseThrow(() -> new IllegalArgumentException("Delivery partner profile not found."));
+            if (!Objects.equals(order.getAssignedDeliveryPartnerId(), dp.getId())) {
+                throw new IllegalArgumentException("This order is not assigned to your delivery queue.");
+            }
+        } else if (order.getAssignedDeliveryPartnerId() != null) {
+            dp = deliveryPartnerRepository.findById(order.getAssignedDeliveryPartnerId()).orElse(null);
+        }
+
+        String act = action.trim().toUpperCase(Locale.ROOT);
+        switch (act) {
+            case "ACCEPT_DELIVERY" -> order.setDeliveryStatus("ACCEPTED_BY_RIDER");
+            case "PICKED_UP" -> {
+                order.setDeliveryStatus("PICKED_UP");
+                order.setFulfillmentStatus("SHIPPED");
+            }
+            case "OUT_FOR_DELIVERY" -> {
+                order.setDeliveryStatus("OUT_FOR_DELIVERY");
+                order.setFulfillmentStatus("IN_TRANSIT");
+            }
+            case "DELIVERED" -> {
+                if (order.getDeliveryOtp() != null && !order.getDeliveryOtp().isBlank()) {
+                    if (suppliedOtp == null || !order.getDeliveryOtp().equals(suppliedOtp.trim())) {
+                        throw new IllegalArgumentException("Invalid 4-digit doorstep Delivery OTP.");
+                    }
+                }
+                order.setDeliveryStatus("DELIVERED");
+                order.setFulfillmentStatus("DELIVERED");
+                order.setDeliveredAt(Instant.now());
+                if (proofNote != null && !proofNote.isBlank()) {
+                    order.setDeliveryProofNote(proofNote.trim());
+                }
+                int codAmt = codCollectedRupees != null ? Math.max(0, codCollectedRupees) : 0;
+                if (codAmt > 0) {
+                    order.setCodCollectedPaise(codAmt * 100L);
+                    if (!"PAID".equals(order.getPaymentStatus())) {
+                        order.setPaymentStatus("PAID");
+                    }
+                }
+                if (dp != null) {
+                    dp.setDeliveriesCompleted((dp.getDeliveriesCompleted() == null ? 0 : dp.getDeliveriesCompleted()) + 1);
+                    if (codAmt > 0) {
+                        dp.setCodCollectedRupees((dp.getCodCollectedRupees() == null ? 0 : dp.getCodCollectedRupees()) + codAmt);
+                    }
+                    deliveryPartnerRepository.save(dp);
+                }
+            }
+            case "FAILED_ATTEMPT" -> {
+                order.setDeliveryStatus("FAILED_ATTEMPT");
+                order.setDeliveryProofNote(proofNote != null && !proofNote.isBlank()
+                        ? proofNote.trim()
+                        : "Customer unavailable at doorstep");
+            }
+            default -> throw new IllegalArgumentException("Unsupported delivery action: " + action);
+        }
+        return orderRepository.save(order);
+    }
+
+    // ==================== COLLAB REQUESTS ====================
+
+    @Transactional(readOnly = true)
+    public List<CollabRequest> listCollabRequests() {
+        return collabRequestRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CollabRequest> listCollabRequestsByEmail(String email) {
+        return collabRequestRepository.findByEmailIgnoreCaseOrderByCreatedAtDesc(email);
+    }
+
+    @Transactional
+    public CollabRequest submitCollabRequest(
+            String requesterName, String brandOrHandle, String email, String phone, String city,
+            String collabType, String proposedBudgetOrTier, String proposalSummary, String portfolioUrl) {
+        CollabRequest cr = new CollabRequest();
+        cr.setRequestCode("CLB-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        cr.setRequesterName(requesterName.trim());
+        cr.setBrandOrHandle(brandOrHandle.trim());
+        cr.setEmail(email.trim().toLowerCase(Locale.ROOT));
+        cr.setPhone(phone != null ? phone.trim() : "");
+        cr.setCity(city != null ? city.trim() : "");
+        cr.setCollabType(collabType != null && !collabType.isBlank() ? collabType.trim().toUpperCase(Locale.ROOT) : "BRAND_PARTNERSHIP");
+        cr.setProposedBudgetOrTier(proposedBudgetOrTier != null ? proposedBudgetOrTier.trim() : "");
+        cr.setProposalSummary(proposalSummary.trim());
+        cr.setPortfolioUrl(portfolioUrl != null ? portfolioUrl.trim() : "");
+        cr.setStatus("PENDING");
+        return collabRequestRepository.save(cr);
+    }
+
+    @Transactional
+    public CollabRequest decideCollabRequest(Long id, String status, String decisionNote, String actorEmail) {
+        CollabRequest cr = collabRequestRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Collab request not found: " + id));
+        cr.setStatus(status.trim().toUpperCase(Locale.ROOT));
+        cr.setAdminDecisionNote(decisionNote != null ? decisionNote.trim() : "");
+        cr.setDecidedBy(actorEmail);
+        cr.setDecidedAt(Instant.now());
+        return collabRequestRepository.save(cr);
+    }
+
+    // ==================== REFUND POLICIES & REFUND REQUESTS ====================
+
+    @Transactional(readOnly = true)
+    public List<RefundPolicy> listAllRefundPolicies() {
+        return refundPolicyRepository.findAllByOrderByActiveDescPolicyCodeAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RefundPolicy> listActiveRefundPolicies() {
+        return refundPolicyRepository.findByActiveTrueOrderByPolicyCodeAsc();
+    }
+
+    @Transactional
+    public RefundPolicy saveRefundPolicy(
+            Long id, String policyCode, String title, String categoryScope,
+            int returnWindowDays, int exchangeWindowDays, String refundMode,
+            int restockingFeePercent, boolean requiresUnwornTags, boolean requiresBoxIntact,
+            int autoApproveUnderRupees, String conditionsText, boolean active) {
+        RefundPolicy pol = id != null
+                ? refundPolicyRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Refund policy not found: " + id))
+                : new RefundPolicy();
+        pol.setPolicyCode(policyCode.trim().toUpperCase(Locale.ROOT));
+        pol.setTitle(title.trim());
+        pol.setCategoryScope(categoryScope.trim().toUpperCase(Locale.ROOT));
+        pol.setReturnWindowDays(Math.max(0, returnWindowDays));
+        pol.setExchangeWindowDays(Math.max(0, exchangeWindowDays));
+        pol.setRefundMode(refundMode.trim().toUpperCase(Locale.ROOT));
+        pol.setRestockingFeePercent(Math.max(0, Math.min(50, restockingFeePercent)));
+        pol.setRequiresUnwornTags(requiresUnwornTags);
+        pol.setRequiresBoxIntact(requiresBoxIntact);
+        pol.setAutoApproveUnderRupees(Math.max(0, autoApproveUnderRupees));
+        pol.setConditionsText(conditionsText.trim());
+        pol.setActive(active);
+        return refundPolicyRepository.save(pol);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RefundRequest> listRefundRequests() {
+        return refundRequestRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional
+    public RefundRequest submitRefundRequest(String orderCode, String contact, String requestType, String reason, String policyCode) {
+        CustomerOrder order = orderRepository.findByOrderCodeIgnoreCase(orderCode.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderCode));
+        if (contact != null && !contact.isBlank()) {
+            String clean = contact.trim().toLowerCase(Locale.ROOT);
+            String phoneDigits = order.getCustomerPhone().replaceAll("\\D", "");
+            String inputDigits = clean.replaceAll("\\D", "");
+            boolean matches = order.getCustomerEmail().equalsIgnoreCase(clean)
+                    || (!inputDigits.isBlank() && phoneDigits.endsWith(inputDigits));
+            if (!matches) {
+                throw new IllegalArgumentException("Contact email or phone does not match order " + orderCode);
+            }
+        }
+
+        RefundPolicy matchedPolicy = (policyCode != null && !policyCode.isBlank())
+                ? refundPolicyRepository.findByPolicyCodeIgnoreCase(policyCode.trim()).orElse(null)
+                : refundPolicyRepository.findByActiveTrueOrderByPolicyCodeAsc().stream().findFirst().orElse(null);
+
+        long requestedPaise = order.getTotalPaise();
+        int feePct = matchedPolicy != null ? matchedPolicy.getRestockingFeePercent() : 0;
+        long netPaise = Math.max(0L, requestedPaise - (requestedPaise * feePct / 100L));
+
+        RefundRequest rr = new RefundRequest();
+        rr.setRefundCode("RFD-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        rr.setOrderId(order.getId());
+        rr.setOrderCode(order.getOrderCode());
+        rr.setCustomerName(order.getCustomerName());
+        rr.setCustomerContact(order.getCustomerEmail() + " / " + order.getCustomerPhone());
+        rr.setRequestType(requestType != null && !requestType.isBlank() ? requestType.trim().toUpperCase(Locale.ROOT) : "REFUND");
+        rr.setReason(reason.trim());
+        rr.setRequestedAmountPaise(requestedPaise);
+        rr.setApprovedAmountPaise(netPaise);
+        rr.setPolicyCode(matchedPolicy != null ? matchedPolicy.getPolicyCode() : "STANDARD");
+
+        if (matchedPolicy != null && matchedPolicy.getAutoApproveUnderRupees() > 0
+                && (netPaise / 100L) <= matchedPolicy.getAutoApproveUnderRupees()) {
+            rr.setStatus("APPROVED");
+            rr.setAdminNote("Auto-approved under policy " + matchedPolicy.getPolicyCode());
+            rr.setDecidedBy("SYSTEM_POLICY");
+            rr.setDecidedAt(Instant.now());
+        } else {
+            rr.setStatus("REQUESTED");
+        }
+        return refundRequestRepository.save(rr);
+    }
+
+    @Transactional
+    public RefundRequest decideRefundRequest(Long id, String status, Long approvedAmountRupees, String adminNote, String actorEmail) {
+        RefundRequest rr = refundRequestRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Refund request not found: " + id));
+        String cleanStatus = status.trim().toUpperCase(Locale.ROOT);
+        rr.setStatus(cleanStatus);
+        if (approvedAmountRupees != null && approvedAmountRupees >= 0) {
+            rr.setApprovedAmountPaise(approvedAmountRupees * 100L);
+        }
+        rr.setAdminNote(adminNote != null ? adminNote.trim() : "");
+        rr.setDecidedBy(actorEmail);
+        rr.setDecidedAt(Instant.now());
+        RefundRequest saved = refundRequestRepository.save(rr);
+
+        if ("REFUNDED".equals(cleanStatus)) {
+            orderRepository.findById(saved.getOrderId()).ifPresent(order -> {
+                order.setPaymentStatus("REFUNDED");
+                orderRepository.save(order);
+            });
+        }
+        return saved;
+    }
+
+    // ==================== LOCATION AVAILABILITY / SERVICEABILITY ====================
+
+    @Transactional(readOnly = true)
+    public StorefrontDtos.ServiceabilityDto checkLocationServiceability(String pincode) {
+        String cleanPin = pincode == null ? "" : pincode.replaceAll("\\D", "");
+        if (cleanPin.length() != 6) {
+            return new StorefrontDtos.ServiceabilityDto(cleanPin, false, false, false, "Enter a valid 6-digit Indian PIN code.", List.of(), List.of());
+        }
+        List<String> matchedRiders = deliveryPartnerRepository.findByActiveTrueOrderByFullNameAsc().stream()
+                .filter(dp -> matchesPincodeRules(cleanPin, dp.getServiceablePincodes()))
+                .map(dp -> dp.getFullName() + " (" + dp.getHubCity() + ")")
+                .toList();
+        List<String> matchedPartners = brandPartnerRepository.findByStatusOrderByBusinessNameAsc("APPROVED").stream()
+                .filter(bp -> matchesPincodeRules(cleanPin, bp.getServiceablePincodes()) || cleanPin.equals(bp.getPincode()))
+                .map(bp -> bp.getBusinessName() + " (" + bp.getCity() + ")")
+                .toList();
+
+        boolean localExpress = !matchedRiders.isEmpty();
+        boolean partialCod = localExpress || !matchedPartners.isEmpty();
+        String eta = localExpress
+                ? "Express Local Delivery available (Same / Next Day via Luca Brasi Delivery Partner)"
+                : !matchedPartners.isEmpty()
+                    ? "Fast Regional Dispatch available (2-3 business days via Partner Hub)"
+                    : "Standard Pan-India Tracked Courier available (3-5 business days from Yamuna Nagar)";
+        return new StorefrontDtos.ServiceabilityDto(cleanPin, true, localExpress, partialCod, eta, matchedRiders, matchedPartners);
+    }
+
+    public Map<String, Object> buildBrandPartnerMetrics(BrandPartner bp) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        int couponUses = 0;
+        if (bp.getCouponCode() != null && !bp.getCouponCode().isBlank()) {
+            couponUses = couponRepository.findByCodeIgnoreCase(bp.getCouponCode())
+                    .map(c -> c.getUsageCount() == null ? 0 : c.getUsageCount())
+                    .orElse(0);
+        }
+        List<CustomerOrder> assigned = listOrdersForBrandPartner(bp);
+        long assignedValueRupees = assigned.stream().mapToLong(CustomerOrder::getTotalRupees).sum();
+        long estCommissionRupees = (assignedValueRupees * (bp.getCommissionPercent() == null ? 0 : bp.getCommissionPercent())) / 100L;
+        m.put("couponUses", couponUses);
+        m.put("assignedOrdersCount", assigned.size());
+        m.put("assignedValueRupees", assignedValueRupees);
+        m.put("estimatedCommissionRupees", estCommissionRupees);
+        return m;
+    }
+
+    private boolean matchesPincodeRules(String pin, String rulesCsv) {
+        if (rulesCsv == null || rulesCsv.isBlank()) return false;
+        for (String raw : rulesCsv.split("[,;\\s]+")) {
+            String rule = raw.trim().replace("*", "");
+            if (!rule.isEmpty() && pin.startsWith(rule)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void provisionPortalAccount(String email, String fullName, String rawPassword, String role, boolean active) {
+        if (rawPassword.length() < 8) {
+            throw new IllegalArgumentException("Portal password must be at least 8 characters.");
+        }
+        AdminUser user = adminUserRepository.findByEmailIgnoreCase(email).orElseGet(AdminUser::new);
+        user.setEmail(email.toLowerCase(Locale.ROOT));
+        user.setFullName(fullName);
+        user.setRole(role);
+        user.setActive(active);
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        adminUserRepository.save(user);
+    }
+
+    private void syncPortalActiveState(String email, String expectedRole, boolean active) {
+        adminUserRepository.findByEmailIgnoreCase(email).ifPresent(u -> {
+            if (expectedRole.equals(u.getRole())) {
+                u.setActive(active);
+                adminUserRepository.save(u);
+            }
+        });
+    }
+}

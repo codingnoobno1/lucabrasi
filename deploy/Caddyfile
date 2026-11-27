@@ -32,9 +32,9 @@
         -Server
     }
 
-    # Never cache sensitive admin, checkout, order, or payment responses at CDN or browser layer
+    # Never cache sensitive admin, partner portals, checkout, order, or payment responses at CDN or browser layer
     @no_cache {
-        path /admin /admin/* /checkout /checkout/* /api/v1/orders* /api/v1/payments* /api/v1/coupons* /api/v1/enquiries*
+        path /admin /admin/* /brand-partner /brand-partner/* /delivery-partner /delivery-partner/* /checkout /checkout/* /api/v1/orders* /api/v1/payments* /api/v1/coupons* /api/v1/enquiries* /api/v1/collabs*
     }
     header @no_cache Cache-Control "no-store, no-cache, must-revalidate, private"
 
@@ -58,9 +58,9 @@
     }
     respond @blocked_paths 404
 
-    # Spring Boot REST API, Razorpay webhook, Native Thymeleaf Admin UI, Media proxy & Health
+    # Spring Boot REST API, Razorpay webhook, Native Admin & Partner Portals, Media proxy & Health
     @backend_routes {
-        path /api/v1/* /admin /admin/* /media/* /actuator/health /actuator/health/*
+        path /api/v1/* /admin /admin/* /brand-partner /brand-partner/* /delivery-partner /delivery-partner/* /media/* /actuator/health /actuator/health/*
     }
     handle @backend_routes {
         request_body {

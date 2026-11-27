@@ -10,6 +10,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -77,6 +78,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/admin/login", "/admin/admin.css", "/admin/luca-brasi-monogram.svg", "/seed-media/**", "/favicon.ico", "/error").permitAll()
                 .requestMatchers("/admin/**").hasAnyRole("ADMIN", "CATALOG_EDITOR", "OPERATIONS")
+                .requestMatchers("/brand-partner/**").hasAnyRole("BRAND_PARTNER", "ADMIN")
+                .requestMatchers("/delivery-partner/**").hasAnyRole("DELIVERY_PARTNER", "ADMIN")
                 .anyRequest().authenticated()
             )
             .sessionManagement(sm -> sm
@@ -86,7 +89,7 @@ public class SecurityConfig {
             .formLogin(form -> form
                 .loginPage("/admin/login")
                 .loginProcessingUrl("/admin/login")
-                .defaultSuccessUrl("/admin", true)
+                .successHandler(roleBasedSuccessHandler())
                 .failureUrl("/admin/login?error=true")
                 .permitAll()
             )
@@ -98,5 +101,22 @@ public class SecurityConfig {
                 .permitAll()
             );
         return http.build();
+    }
+
+    @Bean
+    public AuthenticationSuccessHandler roleBasedSuccessHandler() {
+        return (request, response, authentication) -> {
+            boolean isBrandPartner = authentication.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_BRAND_PARTNER".equals(a.getAuthority()));
+            boolean isDeliveryPartner = authentication.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_DELIVERY_PARTNER".equals(a.getAuthority()));
+            if (isBrandPartner) {
+                response.sendRedirect("/brand-partner");
+            } else if (isDeliveryPartner) {
+                response.sendRedirect("/delivery-partner");
+            } else {
+                response.sendRedirect("/admin");
+            }
+        };
     }
 }

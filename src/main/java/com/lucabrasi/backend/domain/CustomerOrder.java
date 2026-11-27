@@ -82,6 +82,39 @@ public class CustomerOrder {
     @Column(name = "tracking_url", length = 500)
     private String trackingUrl;
 
+    @Column(name = "acceptance_status", nullable = false, length = 30)
+    private String acceptanceStatus = "PENDING_ACCEPTANCE";
+
+    @Column(name = "accepted_by", length = 180)
+    private String acceptedBy;
+
+    @Column(name = "accepted_at")
+    private Instant acceptedAt;
+
+    @Column(name = "rejection_reason", length = 300)
+    private String rejectionReason;
+
+    @Column(name = "assigned_brand_partner_id")
+    private Long assignedBrandPartnerId;
+
+    @Column(name = "assigned_delivery_partner_id")
+    private Long assignedDeliveryPartnerId;
+
+    @Column(name = "delivery_status", nullable = false, length = 30)
+    private String deliveryStatus = "UNASSIGNED";
+
+    @Column(name = "delivery_otp", length = 10)
+    private String deliveryOtp;
+
+    @Column(name = "delivery_proof_note", length = 500)
+    private String deliveryProofNote;
+
+    @Column(name = "delivered_at")
+    private Instant deliveredAt;
+
+    @Column(name = "cod_collected_paise", nullable = false)
+    private Long codCollectedPaise = 0L;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<OrderItem> items = new ArrayList<>();
 
@@ -156,6 +189,29 @@ public class CustomerOrder {
     public void setTrackingNumber(String trackingNumber) { this.trackingNumber = trackingNumber; }
     public String getTrackingUrl() { return trackingUrl; }
     public void setTrackingUrl(String trackingUrl) { this.trackingUrl = trackingUrl; }
+    public String getAcceptanceStatus() { return acceptanceStatus; }
+    public void setAcceptanceStatus(String acceptanceStatus) { this.acceptanceStatus = acceptanceStatus; }
+    public String getAcceptedBy() { return acceptedBy; }
+    public void setAcceptedBy(String acceptedBy) { this.acceptedBy = acceptedBy; }
+    public Instant getAcceptedAt() { return acceptedAt; }
+    public void setAcceptedAt(Instant acceptedAt) { this.acceptedAt = acceptedAt; }
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public Long getAssignedBrandPartnerId() { return assignedBrandPartnerId; }
+    public void setAssignedBrandPartnerId(Long assignedBrandPartnerId) { this.assignedBrandPartnerId = assignedBrandPartnerId; }
+    public Long getAssignedDeliveryPartnerId() { return assignedDeliveryPartnerId; }
+    public void setAssignedDeliveryPartnerId(Long assignedDeliveryPartnerId) { this.assignedDeliveryPartnerId = assignedDeliveryPartnerId; }
+    public String getDeliveryStatus() { return deliveryStatus; }
+    public void setDeliveryStatus(String deliveryStatus) { this.deliveryStatus = deliveryStatus; }
+    public String getDeliveryOtp() { return deliveryOtp; }
+    public void setDeliveryOtp(String deliveryOtp) { this.deliveryOtp = deliveryOtp; }
+    public String getDeliveryProofNote() { return deliveryProofNote; }
+    public void setDeliveryProofNote(String deliveryProofNote) { this.deliveryProofNote = deliveryProofNote; }
+    public Instant getDeliveredAt() { return deliveredAt; }
+    public void setDeliveredAt(Instant deliveredAt) { this.deliveredAt = deliveredAt; }
+    public Long getCodCollectedPaise() { return codCollectedPaise; }
+    public void setCodCollectedPaise(Long codCollectedPaise) { this.codCollectedPaise = codCollectedPaise; }
+    public long getCodCollectedRupees() { return (codCollectedPaise == null ? 0L : codCollectedPaise) / 100L; }
     public List<OrderItem> getItems() { return items; }
     public void setItems(List<OrderItem> items) { this.items = items; }
     public Instant getCreatedAt() { return createdAt; }

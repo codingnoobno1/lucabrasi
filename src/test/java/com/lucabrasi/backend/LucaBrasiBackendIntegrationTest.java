@@ -1,6 +1,11 @@
 package com.lucabrasi.backend;
 
 import com.lucabrasi.backend.config.TotpUtil;
+import com.lucabrasi.backend.repository.BrandPartnerRepository;
+import com.lucabrasi.backend.repository.CollabRequestRepository;
+import com.lucabrasi.backend.repository.CustomerOrderRepository;
+import com.lucabrasi.backend.repository.DeliveryPartnerRepository;
+import com.lucabrasi.backend.repository.RefundRequestRepository;
 import com.lucabrasi.backend.service.RazorpayGatewayService;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -26,6 +31,21 @@ class LucaBrasiBackendIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private BrandPartnerRepository brandPartnerRepository;
+
+    @Autowired
+    private DeliveryPartnerRepository deliveryPartnerRepository;
+
+    @Autowired
+    private CustomerOrderRepository orderRepository;
+
+    @Autowired
+    private CollabRequestRepository collabRequestRepository;
+
+    @Autowired
+    private RefundRequestRepository refundRequestRepository;
 
     @Test
     void storefrontCatalogCategoriesAndSeedMediaWork() throws Exception {
@@ -237,5 +257,180 @@ class LucaBrasiBackendIntegrationTest {
         String otp = TotpUtil.generateCode(secret, Instant.now().getEpochSecond() / 30L);
         assertTrue(TotpUtil.verifyCode(secret, otp));
         assertFalse(TotpUtil.verifyCode(secret, "000000"));
+    }
+
+    @Test
+    @WithMockUser(username = "admin@lucabrasiinternational.com", roles = "ADMIN")
+    void brandPartnersDeliveryPartnersOrderAcceptCollabAndRefundPoliciesWorkEndToEnd() throws Exception {
+        // 1. All new Main Admin & Partner Preview views render cleanly
+        mockMvc.perform(get("/admin/brand-partners")).andExpect(status().isOk());
+        mockMvc.perform(get("/admin/delivery-partners")).andExpect(status().isOk());
+        mockMvc.perform(get("/admin/collabs")).andExpect(status().isOk());
+        mockMvc.perform(get("/admin/refunds")).andExpect(status().isOk());
+        mockMvc.perform(get("/brand-partner")).andExpect(status().isOk());
+        mockMvc.perform(get("/delivery-partner")).andExpect(status().isOk());
+
+        // 2. Public Refund Policies API exposes seeded V4 policies
+        mockMvc.perform(get("/api/v1/policies/refunds"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(3))))
+                .andExpect(jsonPath("$[0].policyCode", not(emptyOrNullString())));
+
+        // 3. Onboard Brand Partner & Delivery Partner for PIN prefix 135
+        mockMvc.perform(post("/admin/brand-partners/save")
+                        .with(csrf())
+                        .param("businessName", "Yamuna Menswear Hub")
+                        .param("contactName", "Sandeep Verma")
+                        .param("email", "hub.yamuna@partner.in")
+                        .param("phone", "9812000111")
+                        .param("city", "Yamuna Nagar")
+                        .param("state", "Haryana")
+                        .param("pincode", "135001")
+                        .param("tier", "PREFERRED_60K")
+                        .param("commissionPercent", "12")
+                        .param("serviceablePincodes", "135")
+                        .param("portalPassword", "PartnerPass#2026"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("success"));
+
+        mockMvc.perform(post("/admin/delivery-partners/save")
+                        .with(csrf())
+                        .param("fullName", "Rohit Express Rider")
+                        .param("email", "rohit.rider@lucabrasi.in")
+                        .param("phone", "9812000222")
+                        .param("vehicleType", "BIKE")
+                        .param("hubCity", "Yamuna Nagar")
+                        .param("serviceablePincodes", "135, 133")
+                        .param("codLimitRupees", "30000")
+                        .param("portalPassword", "RiderPass#2026"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("success"));
+
+        // 4. Location availability API recognizes both local Delivery Rider & Brand Partner Hub for 135001
+        mockMvc.perform(get("/api/v1/serviceability").param("pincode", "135001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.serviceable").value(true))
+                .andExpect(jsonPath("$.localExpressDelivery").value(true))
+                .andExpect(jsonPath("$.deliveryPartners[0]", containsString("Rohit Express Rider")))
+                .andExpect(jsonPath("$.nearbyBrandPartners[0]", containsString("Yamuna Menswear Hub")));
+
+        // 5. Public Collab Request submission & Admin acceptance
+        String collabResp = mockMvc.perform(post("/api/v1/collabs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "requesterName": "Kabir Malhotra",
+                                  "brandOrHandle": "@kabirmensstyle",
+                                  "email": "kabir@stylecollab.in",
+                                  "phone": "9811122334",
+                                  "city": "Chandigarh",
+                                  "collabType": "INFLUENCER_STYLE",
+                                  "proposedBudgetOrTier": "Wedding Edit Reel Series",
+                                  "proposalSummary": "Co-branded autumn footwear & tailored blazer lookbook shoot across Chandigarh."
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.requestCode", startsWith("CLB-")))
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn().getResponse().getContentAsString();
+        String collabCode = collabResp.replaceAll(".*\"requestCode\":\"([^\"]+)\".*", "$1");
+        var collab = collabRequestRepository.findByRequestCodeIgnoreCase(collabCode).orElseThrow();
+
+        mockMvc.perform(post("/admin/collabs/" + collab.getId() + "/decide")
+                        .with(csrf())
+                        .param("status", "ACCEPTED")
+                        .param("adminDecisionNote", "Approved for Wedding Edit campaign"))
+                .andExpect(status().is3xxRedirection());
+        assertEquals("ACCEPTED", collabRequestRepository.findById(collab.getId()).orElseThrow().getStatus());
+
+        // 6. Order creation -> Main Admin Accept -> Assign Brand & Delivery Partners -> OTP Verified Delivery -> Refund
+        String ordBody = mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "idempotencyKey": "idem-partner-flow-001",
+                                  "customerName": "Rohan Kapoor",
+                                  "customerEmail": "rohan@example.com",
+                                  "customerPhone": "9811223344",
+                                  "shippingAddress": "88 Model Town",
+                                  "city": "Yamuna Nagar",
+                                  "state": "Haryana",
+                                  "pincode": "135001",
+                                  "paymentMethod": "UPI",
+                                  "items": [
+                                    {"productSlug":"bravura-oxford-oxblood","size":"9","colour":"Oxblood","quantity":1}
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String orderCode = ordBody.replaceAll(".*\"orderCode\":\"([^\"]+)\".*", "$1");
+        var order = orderRepository.findByOrderCodeIgnoreCase(orderCode).orElseThrow();
+        var bp = brandPartnerRepository.findByEmailIgnoreCase("hub.yamuna@partner.in").orElseThrow();
+        var dp = deliveryPartnerRepository.findByEmailIgnoreCase("rohit.rider@lucabrasi.in").orElseThrow();
+
+        mockMvc.perform(post("/admin/orders/" + order.getId() + "/accept").with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        mockMvc.perform(post("/admin/orders/" + order.getId() + "/assign")
+                        .with(csrf())
+                        .param("brandPartnerId", String.valueOf(bp.getId()))
+                        .param("deliveryPartnerId", String.valueOf(dp.getId())))
+                .andExpect(status().is3xxRedirection());
+
+        order = orderRepository.findById(order.getId()).orElseThrow();
+        assertEquals("ACCEPTED", order.getAcceptanceStatus());
+        assertNotNull(order.getDeliveryOtp());
+        assertEquals(4, order.getDeliveryOtp().length());
+
+        // Delivery completion via OTP
+        mockMvc.perform(post("/delivery-partner/orders/" + order.getId() + "/action")
+                        .with(csrf())
+                        .param("action", "DELIVERED")
+                        .param("deliveryOtp", order.getDeliveryOtp())
+                        .param("proofNote", "Handed to customer at Model Town gate"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("success"));
+        assertEquals("DELIVERED", orderRepository.findById(order.getId()).orElseThrow().getDeliveryStatus());
+
+        // Customer submits refund request -> Admin approves & marks REFUNDED -> Order flips to REFUNDED
+        String refundResp = mockMvc.perform(post("/api/v1/orders/" + orderCode + "/refund-request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "contact": "rohan@example.com",
+                                  "requestType": "REFUND",
+                                  "reason": "Need size exchange/refund under 7-day policy",
+                                  "policyCode": "POL-FOOTWEAR-7D"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.refundCode", startsWith("RFD-")))
+                .andReturn().getResponse().getContentAsString();
+        String refundCode = refundResp.replaceAll(".*\"refundCode\":\"([^\"]+)\".*", "$1");
+        var rr = refundRequestRepository.findByRefundCodeIgnoreCase(refundCode).orElseThrow();
+
+        mockMvc.perform(post("/admin/refunds/requests/" + rr.getId() + "/decide")
+                        .with(csrf())
+                        .param("status", "REFUNDED")
+                        .param("approvedAmountRupees", String.valueOf(order.getTotalRupees()))
+                        .param("adminNote", "QC passed & refunded via UPI"))
+                .andExpect(status().is3xxRedirection());
+        assertEquals("REFUNDED", orderRepository.findById(order.getId()).orElseThrow().getPaymentStatus());
+    }
+
+    @Test
+    @WithMockUser(username = "hub.yamuna@partner.in", roles = "BRAND_PARTNER")
+    void brandPartnerRoleCannotAccessMainAdminButCanOpenBrandPortal() throws Exception {
+        mockMvc.perform(get("/admin")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/brand-partner")).andExpect(status().isOk());
+        mockMvc.perform(get("/delivery-partner")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "rohit.rider@lucabrasi.in", roles = "DELIVERY_PARTNER")
+    void deliveryPartnerRoleCannotAccessMainAdminButCanOpenDeliveryPortal() throws Exception {
+        mockMvc.perform(get("/admin")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/delivery-partner")).andExpect(status().isOk());
+        mockMvc.perform(get("/brand-partner")).andExpect(status().isForbidden());
     }
 }

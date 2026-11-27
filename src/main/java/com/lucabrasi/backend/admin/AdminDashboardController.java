@@ -1,11 +1,7 @@
 package com.lucabrasi.backend.admin;
 
 import com.lucabrasi.backend.config.AppProperties;
-import com.lucabrasi.backend.repository.CustomerOrderRepository;
-import com.lucabrasi.backend.repository.DealerCouponRepository;
-import com.lucabrasi.backend.repository.EnquiryRepository;
-import com.lucabrasi.backend.repository.ProductRepository;
-import com.lucabrasi.backend.repository.ProductReviewRepository;
+import com.lucabrasi.backend.repository.*;
 import com.lucabrasi.backend.service.StoreSettingsService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,6 +17,10 @@ public class AdminDashboardController {
     private final DealerCouponRepository couponRepository;
     private final EnquiryRepository enquiryRepository;
     private final ProductReviewRepository reviewRepository;
+    private final BrandPartnerRepository brandPartnerRepository;
+    private final DeliveryPartnerRepository deliveryPartnerRepository;
+    private final CollabRequestRepository collabRequestRepository;
+    private final RefundRequestRepository refundRequestRepository;
     private final StoreSettingsService settingsService;
     private final AppProperties properties;
 
@@ -30,6 +30,10 @@ public class AdminDashboardController {
             DealerCouponRepository couponRepository,
             EnquiryRepository enquiryRepository,
             ProductReviewRepository reviewRepository,
+            BrandPartnerRepository brandPartnerRepository,
+            DeliveryPartnerRepository deliveryPartnerRepository,
+            CollabRequestRepository collabRequestRepository,
+            RefundRequestRepository refundRequestRepository,
             StoreSettingsService settingsService,
             AppProperties properties) {
         this.productRepository = productRepository;
@@ -37,6 +41,10 @@ public class AdminDashboardController {
         this.couponRepository = couponRepository;
         this.enquiryRepository = enquiryRepository;
         this.reviewRepository = reviewRepository;
+        this.brandPartnerRepository = brandPartnerRepository;
+        this.deliveryPartnerRepository = deliveryPartnerRepository;
+        this.collabRequestRepository = collabRequestRepository;
+        this.refundRequestRepository = refundRequestRepository;
         this.settingsService = settingsService;
         this.properties = properties;
     }
@@ -55,11 +63,16 @@ public class AdminDashboardController {
         model.addAttribute("revenueRupees", revenueRupees);
         model.addAttribute("totalOrders", orderRepository.count());
         model.addAttribute("paidOrders", orderRepository.countByPaymentStatus("PAID"));
+        model.addAttribute("pendingAcceptanceOrders", orderRepository.countByAcceptanceStatus("PENDING_ACCEPTANCE"));
         model.addAttribute("totalProducts", productRepository.count());
         model.addAttribute("activeCoupons", couponRepository.countByActiveTrue());
         model.addAttribute("totalCoupons", couponRepository.count());
         model.addAttribute("newEnquiries", enquiryRepository.countByStatus("NEW"));
         model.addAttribute("pendingReviews", reviewRepository.countByApprovedFalse());
+        model.addAttribute("activeBrandPartners", brandPartnerRepository.countByStatus("APPROVED"));
+        model.addAttribute("activeDeliveryPartners", deliveryPartnerRepository.countByActiveTrue());
+        model.addAttribute("pendingCollabs", collabRequestRepository.countByStatus("PENDING"));
+        model.addAttribute("pendingRefunds", refundRequestRepository.countByStatus("REQUESTED"));
         model.addAttribute("recentOrders", orderRepository.findTop8ByOrderByCreatedAtDesc());
         model.addAttribute("lowStockProducts", productRepository.findByStockQuantityLessThanEqualOrderByStockQuantityAsc(15));
         model.addAttribute("razorpayConfigured", properties.getRazorpay().isConfigured());

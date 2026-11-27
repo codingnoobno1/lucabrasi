@@ -191,4 +191,61 @@ public final class StorefrontDtos {
             String status,
             String message
     ) {}
+
+    public record CreateCollabRequest(
+            @NotBlank @Size(max = 140) String requesterName,
+            @NotBlank @Size(max = 160) String brandOrHandle,
+            @NotBlank @Email String email,
+            @Size(max = 30) String phone,
+            @Size(max = 100) String city,
+            @Size(max = 50) String collabType,
+            @Size(max = 120) String proposedBudgetOrTier,
+            @NotBlank @Size(min = 10, max = 2500) String proposalSummary,
+            @Size(max = 500) String portfolioUrl
+    ) {}
+
+    public record CollabResponse(
+            String requestCode,
+            String status,
+            String message
+    ) {}
+
+    public record RefundPolicyDto(
+            String policyCode,
+            String title,
+            String categoryScope,
+            int returnWindowDays,
+            int exchangeWindowDays,
+            String refundMode,
+            int restockingFeePercent,
+            boolean requiresUnwornTags,
+            boolean requiresBoxIntact,
+            String conditionsText
+    ) {}
+
+    public record CreateRefundRequest(
+            @NotBlank String contact,
+            String requestType,
+            @NotBlank @Size(min = 5, max = 1500) String reason,
+            String policyCode
+    ) {}
+
+    public record RefundRequestResponse(
+            String refundCode,
+            String orderCode,
+            String status,
+            long approvedRupees,
+            String policyCode,
+            String message
+    ) {}
+
+    public record ServiceabilityDto(
+            String pincode,
+            boolean serviceable,
+            boolean localExpressDelivery,
+            boolean partialCodAvailable,
+            String estimatedDeliveryMessage,
+            List<String> deliveryPartners,
+            List<String> nearbyBrandPartners
+    ) {}
 }

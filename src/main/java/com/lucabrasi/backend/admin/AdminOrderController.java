@@ -2,6 +2,8 @@ package com.lucabrasi.backend.admin;
 
 import com.lucabrasi.backend.config.AppProperties;
 import com.lucabrasi.backend.service.OrderService;
+import com.lucabrasi.backend.service.PartnerOperationsService;
+import java.security.Principal;
 import java.util.List;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,10 +20,15 @@ public class AdminOrderController {
     );
 
     private final OrderService orderService;
+    private final PartnerOperationsService partnerOpsService;
     private final AppProperties properties;
 
-    public AdminOrderController(OrderService orderService, AppProperties properties) {
+    public AdminOrderController(
+            OrderService orderService,
+            PartnerOperationsService partnerOpsService,
+            AppProperties properties) {
         this.orderService = orderService;
+        this.partnerOpsService = partnerOpsService;
         this.properties = properties;
     }
 
@@ -40,7 +47,46 @@ public class AdminOrderController {
         model.addAttribute("order", orderService.getOrder(id));
         model.addAttribute("paymentStatuses", PAYMENT_STATUSES);
         model.addAttribute("fulfillmentStatuses", FULFILLMENT_STATUSES);
+        model.addAttribute("brandPartners", partnerOpsService.listApprovedBrandPartners());
+        model.addAttribute("deliveryPartners", partnerOpsService.listActiveDeliveryPartners());
+        model.addAttribute("activePolicies", partnerOpsService.listActiveRefundPolicies());
         return "admin/order-detail";
+    }
+
+    @PostMapping("/{id}/accept")
+    public String acceptOrder(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+        var updated = partnerOpsService.acceptOrder(id, principal != null ? principal.getName() : "admin");
+        ra.addFlashAttribute("success", "Order " + updated.getOrderCode() + " ACCEPTED for fulfillment.");
+        return "redirect:/admin/orders/" + id;
+    }
+
+    @PostMapping("/{id}/reject")
+    public String rejectOrder(
+            @PathVariable Long id,
+            @RequestParam(required = false) String reason,
+            Principal principal,
+            RedirectAttributes ra) {
+        var updated = partnerOpsService.rejectOrder(id, principal != null ? principal.getName() : "admin", reason);
+        ra.addFlashAttribute("success", "Order " + updated.getOrderCode() + " REJECTED (" + updated.getRejectionReason() + ").");
+        return "redirect:/admin/orders/" + id;
+    }
+
+    @PostMapping("/{id}/assign")
+    public String assignPartners(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long brandPartnerId,
+            @RequestParam(required = false) Long deliveryPartnerId,
+            Principal principal,
+            RedirectAttributes ra) {
+        try {
+            var updated = partnerOpsService.assignPartnersToOrder(
+                    id, brandPartnerId, deliveryPartnerId, principal != null ? principal.getName() : "admin");
+            String otpMsg = updated.getDeliveryOtp() != null ? " · Doorstep OTP: " + updated.getDeliveryOtp() : "";
+            ra.addFlashAttribute("success", "Assigned partners to order " + updated.getOrderCode() + otpMsg);
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/orders/" + id;
     }
 
     @PostMapping("/{id}/update")

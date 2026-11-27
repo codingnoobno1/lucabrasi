@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Brand Partners | Luca Brasi Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+
+    <main class="main">
+        <div class="topbar">
+            <div>
+                <span class="kicker">Authorised Dealers · Distributors · Brand Partners</span>
+                <h1>Brand Partners (<span th:text="${#lists.size(partners)}"></span>)</h1>
+            </div>
+            <a class="btn" th:href="@{/brand-partner}">Preview Brand Partner Portal ↗</a>
+        </div>
+
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+
+        <section class="card">
+            <h2>Onboard New Brand Partner &amp; Provision Web Portal Login</h2>
+            <form th:action="@{/admin/brand-partners/save}" method="post" style="display:flex; flex-direction:column; gap:14px">
+                <div class="form-grid">
+                    <label class="field">Business / Showroom Name <input type="text" name="businessName" required placeholder="e.g. Verma Menswear House"/></label>
+                    <label class="field">Contact Person <input type="text" name="contactName" required placeholder="e.g. Rajesh Verma"/></label>
+                    <label class="field">Partner Login Email <input type="email" name="email" required placeholder="partner@store.in"/></label>
+                    <label class="field">Phone / WhatsApp <input type="text" name="phone" required placeholder="+919876543210"/></label>
+                    <label class="field">City <input type="text" name="city" required placeholder="Karnal"/></label>
+                    <label class="field">State <input type="text" name="state" placeholder="Haryana"/></label>
+                    <label class="field">PIN Code <input type="text" name="pincode" placeholder="132001"/></label>
+                    <label class="field">Partnership Tier
+                        <select name="tier">
+                            <option th:each="t : ${tiers}" th:value="${t}" th:text="${t}"></option>
+                        </select>
+                    </label>
+                    <label class="field">Linked Dealer Coupon
+                        <select name="couponCode">
+                            <option value="">-- None --</option>
+                            <option th:each="c : ${coupons}" th:value="${c.code}" th:text="${c.code} + (${c.dealerName != null ? ' (' + c.dealerName + ')' : ''})"></option>
+                        </select>
+                    </label>
+                    <label class="field">Commission % <input type="number" name="commissionPercent" value="10" min="0" max="50"/></label>
+                    <label class="field">Serviceable PIN Codes / Prefixes <input type="text" name="serviceablePincodes" placeholder="132, 135, 134109"/></label>
+                    <label class="field">Portal Password (min 8 chars — sets /brand-partner login) <input type="password" name="portalPassword" minlength="8" placeholder="Set login password"/></label>
+                </div>
+                <label class="field">Notes / Territory Terms <input type="text" name="notes" placeholder="Optional showroom agreement notes"/></label>
+                <div><button type="submit" class="btn btn-primary">Save Brand Partner</button></div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>Registered Brand Partners</h2>
+            <div class="table-wrap" th:if="${!#lists.isEmpty(partners)}">
+                <table>
+                    <thead>
+                    <tr><th>Code &amp; Business</th><th>Contact</th><th>Location &amp; PINs</th><th>Tier &amp; Coupon</th><th>Status</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="bp : ${partners}">
+                        <td>
+                            <strong th:text="${bp.businessName}"></strong><br/>
+                            <code th:text="${bp.partnerCode}"></code>
+                        </td>
+                        <td>
+                            <span th:text="${bp.contactName}"></span><br/>
+                            <small style="color:var(--text-muted)" th:text="${bp.email} + ' · ' + ${bp.phone}"></small>
+                        </td>
+                        <td>
+                            <span th:text="${bp.city} + (${bp.state != null && !bp.state.isBlank()} ? ', ' + ${bp.state} : '')"></span><br/>
+                            <small style="color:var(--text-muted)" th:text="'Service PINs: ' + (${bp.serviceablePincodes ?: bp.pincode ?: '-'})"></small>
+                        </td>
+                        <td>
+                            <span class="badge badge-gold" th:text="${bp.tier}"></span>
+                            <small style="display:block; margin-top:4px" th:text="(${bp.couponCode ?: 'No coupon'}) + ' · ' + ${bp.commissionPercent} + '% comm.'"></small>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${bp.status == 'APPROVED'} ? 'badge-ok' : (${bp.status == 'SUSPENDED'} ? 'badge-danger' : 'badge-warn')"
+                                  th:text="${bp.status}"></span>
+                        </td>
+                        <td>
+                            <form th:action="@{'/admin/brand-partners/' + ${bp.id} + '/status'}" method="post" class="inline-form">
+                                <button th:if="${bp.status != 'APPROVED'}" type="submit" name="status" value="APPROVED" class="btn btn-primary btn-sm">Approve</button>
+                                <button th:if="${bp.status == 'APPROVED'}" type="submit" name="status" value="SUSPENDED" class="btn btn-danger btn-sm">Suspend</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${#lists.isEmpty(partners)}" style="color:var(--text-muted)">No brand partners onboarded yet.</p>
+        </section>
+    </main>
+</div>
+</body>
+</html>

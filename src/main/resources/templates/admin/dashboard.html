@@ -32,9 +32,24 @@
                 <small th:text="${paidOrders} + ' paid of ' + ${totalOrders} + ' total orders'"></small>
             </div>
             <div class="kpi">
+                <span>Pending Order Acceptance</span>
+                <strong th:text="${pendingAcceptanceOrders}">0</strong>
+                <small><a th:href="@{/admin/orders}" style="color:var(--gold-400)">Review &amp; accept orders →</a></small>
+            </div>
+            <div class="kpi">
+                <span>Brand &amp; Delivery Partners</span>
+                <strong th:text="${activeBrandPartners} + ' / ' + ${activeDeliveryPartners}">0 / 0</strong>
+                <small>Approved brand · active riders</small>
+            </div>
+            <div class="kpi">
+                <span>Collab &amp; Refund Queue</span>
+                <strong th:text="${pendingCollabs} + ' / ' + ${pendingRefunds}">0 / 0</strong>
+                <small><a th:href="@{/admin/collabs}" style="color:var(--gold-400)">Collabs</a> · <a th:href="@{/admin/refunds}" style="color:var(--gold-400)">Refunds</a></small>
+            </div>
+            <div class="kpi">
                 <span>Catalog Products</span>
                 <strong th:text="${totalProducts}">5</strong>
-                <small>On-VM media store ready</small>
+                <small>Azure Blob media store ready</small>
             </div>
             <div class="kpi">
                 <span>Active Dealer Coupons</span>

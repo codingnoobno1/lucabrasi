@@ -13,26 +13,69 @@
     <main class="main">
         <div class="topbar">
             <div>
-                <span class="kicker">Order Fulfillment &amp; Tracking</span>
+                <span class="kicker">Order Acceptance · Partner Assignment · Tracking</span>
                 <h1 th:text="${order.orderCode}"></h1>
             </div>
-            <a class="btn" th:href="@{/admin/orders}">← All Orders</a>
+            <div class="inline-form">
+                <span class="badge"
+                      th:classappend="${order.acceptanceStatus == 'ACCEPTED'} ? 'badge-ok' : (${order.acceptanceStatus == 'REJECTED'} ? 'badge-danger' : 'badge-warn')"
+                      th:text="${order.acceptanceStatus}"></span>
+                <a class="btn" th:href="@{/admin/orders}">← All Orders</a>
+            </div>
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
 
+        <section class="card">
+            <h2>1. Main Admin Order Acceptance</h2>
+            <p th:if="${order.acceptedBy != null}" style="color:var(--text-muted); margin-bottom:10px">
+                Last decision by <strong th:text="${order.acceptedBy}"></strong> at <span th:text="${order.acceptedAt}"></span>
+                <span th:if="${order.rejectionReason != null}" th:text="' — Reason: ' + ${order.rejectionReason}"></span>
+            </p>
+            <div class="inline-form" style="gap:12px; flex-wrap:wrap; align-items:flex-end">
+                <form th:action="@{'/admin/orders/' + ${order.id} + '/accept'}" method="post">
+                    <button type="submit" class="btn btn-primary">✓ Accept Order</button>
+                </form>
+                <form th:action="@{'/admin/orders/' + ${order.id} + '/reject'}" method="post" class="inline-form" style="gap:8px">
+                    <input type="text" name="reason" placeholder="Rejection reason (e.g. out of stock / unserviceable)" style="min-width:260px"/>
+                    <button type="submit" class="btn btn-danger">✕ Reject Order</button>
+                </form>
+            </div>
+        </section>
+
         <div class="grid-2">
             <section class="card">
-                <h2>Customer &amp; Delivery Address</h2>
-                <p><strong th:text="${order.customerName}"></strong><br/>
-                    <span th:text="${order.customerEmail} + ' · ' + ${order.customerPhone}"></span></p>
-                <p style="color:var(--text-muted)" th:text="${order.shippingAddress} + ', ' + ${order.city} + ', ' + ${order.state} + ' - ' + ${order.pincode}"></p>
-                <p>Razorpay Order: <code th:text="${order.razorpayOrderId ?: 'Not initiated'}"></code><br/>
-                    Razorpay Payment: <code th:text="${order.razorpayPaymentId ?: 'Pending'}"></code></p>
+                <h2>2. Assign Brand Partner &amp; Delivery Partner</h2>
+                <form th:action="@{'/admin/orders/' + ${order.id} + '/assign'}" method="post" style="display:flex; flex-direction:column; gap:12px">
+                    <label class="field">Brand Partner Hub / Dealer
+                        <select name="brandPartnerId">
+                            <option value="">-- Direct Yamuna Nagar HQ --</option>
+                            <option th:each="bp : ${brandPartners}" th:value="${bp.id}"
+                                    th:text="${bp.businessName} + ' (' + ${bp.city} + ' · ' + ${bp.partnerCode} + ')'"
+                                    th:selected="${order.assignedBrandPartnerId == bp.id}"></option>
+                        </select>
+                    </label>
+                    <label class="field">Delivery Partner / Rider
+                        <select name="deliveryPartnerId">
+                            <option value="">-- External Courier / Unassigned --</option>
+                            <option th:each="dp : ${deliveryPartners}" th:value="${dp.id}"
+                                    th:text="${dp.fullName} + ' (' + ${dp.hubCity} + ' · ' + ${dp.vehicleType} + ')'"
+                                    th:selected="${order.assignedDeliveryPartnerId == dp.id}"></option>
+                        </select>
+                    </label>
+                    <p style="font-size:13px; color:var(--text-muted); margin:0">
+                        Delivery Status: <strong th:text="${order.deliveryStatus}"></strong>
+                        <span th:if="${order.deliveryOtp != null}"> · Doorstep OTP: <code style="color:var(--gold-400); font-weight:bold" th:text="${order.deliveryOtp}"></code></span>
+                    </p>
+                    <p th:if="${order.deliveryProofNote != null}" style="font-size:13px; color:var(--text-muted); margin:0">
+                        Proof / Rider Note: <span th:text="${order.deliveryProofNote}"></span>
+                    </p>
+                    <div><button type="submit" class="btn btn-primary">Save Partner Assignment</button></div>
+                </form>
             </section>
 
             <section class="card">
-                <h2>Update Status &amp; Courier Tracking</h2>
+                <h2>3. Update Fulfillment &amp; Courier Tracking</h2>
                 <form th:action="@{'/admin/orders/' + ${order.id} + '/update'}" method="post" style="display:flex; flex-direction:column; gap:12px">
                     <div class="form-grid">
                         <label class="field">Payment Status
@@ -50,6 +93,40 @@
                     </div>
                     <label class="field">Tracking URL <input type="url" name="trackingUrl" th:value="${order.trackingUrl}" placeholder="https://..."/></label>
                     <div><button type="submit" class="btn btn-primary">Save Order Update</button></div>
+                </form>
+            </section>
+        </div>
+
+        <div class="grid-2">
+            <section class="card">
+                <h2>Customer &amp; Delivery Address</h2>
+                <p><strong th:text="${order.customerName}"></strong><br/>
+                    <span th:text="${order.customerEmail} + ' · ' + ${order.customerPhone}"></span></p>
+                <p style="color:var(--text-muted)" th:text="${order.shippingAddress} + ', ' + ${order.city} + ', ' + ${order.state} + ' - ' + ${order.pincode}"></p>
+                <p>Razorpay Order: <code th:text="${order.razorpayOrderId ?: 'Not initiated'}"></code><br/>
+                    Razorpay Payment: <code th:text="${order.razorpayPaymentId ?: 'Pending'}"></code></p>
+            </section>
+
+            <section class="card">
+                <h2>Log Refund / Size Exchange Request</h2>
+                <form th:action="@{/admin/refunds/requests/create}" method="post" style="display:flex; flex-direction:column; gap:10px">
+                    <input type="hidden" name="orderCode" th:value="${order.orderCode}"/>
+                    <div class="form-grid">
+                        <label class="field">Request Type
+                            <select name="requestType">
+                                <option value="REFUND">REFUND</option>
+                                <option value="SIZE_EXCHANGE">SIZE_EXCHANGE</option>
+                                <option value="DEFECT_REPLACEMENT">DEFECT_REPLACEMENT</option>
+                            </select>
+                        </label>
+                        <label class="field">Apply Policy
+                            <select name="policyCode">
+                                <option th:each="pol : ${activePolicies}" th:value="${pol.policyCode}" th:text="${pol.policyCode} + ' (' + ${pol.categoryScope} + ')'"></option>
+                            </select>
+                        </label>
+                    </div>
+                    <label class="field">Reason <input type="text" name="reason" required placeholder="e.g. UK 9 tight fit — exchange for UK 10"/></label>
+                    <div><button type="submit" class="btn">Create Refund / Exchange Ticket</button></div>
                 </form>
             </section>
         </div>
