@@ -2,17 +2,18 @@
 # Luca Brasi International — Ultra-Lightweight Rust Payment Switch (Razorpay + Juspay/Hyperswitch)
 # Runtime footprint: ~10-15 MiB RAM (fits comfortably alongside Spring Boot + Postgres on 4 GiB VM).
 
-FROM rust:1.83-alpine AS builder
-RUN apk add --no-cache musl-dev
+FROM rust:1-slim-bookworm AS builder
 WORKDIR /build
 COPY Cargo.toml ./
 COPY src ./src
-RUN cargo build --release --locked 2>/dev/null || cargo build --release
+RUN cargo build --release
 
-FROM alpine:3.21
-RUN apk add --no-cache ca-certificates wget \
-    && addgroup -g 10002 lucapay \
-    && adduser -u 10002 -G lucapay -D lucapay
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates wget \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 10002 lucapay \
+    && useradd -u 10002 -g lucapay -m -s /usr/sbin/nologin lucapay
 
 WORKDIR /app
 COPY --from=builder --chown=10002:10002 /build/target/release/lucabrasi-payment-gateway-rust /app/payment-gateway
