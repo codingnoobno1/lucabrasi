@@ -3,6 +3,8 @@ package com.lucabrasi.backend.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucabrasi.backend.config.AppProperties;
+import com.lucabrasi.backend.payments.RustIntentResult;
+import com.lucabrasi.backend.payments.RustPaymentGatewayClient;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -22,11 +24,16 @@ public class RazorpayGatewayService {
 
     private final AppProperties.Razorpay config;
     private final ObjectMapper objectMapper;
+    private final RustPaymentGatewayClient rustClient;
     private final HttpClient httpClient;
 
-    public RazorpayGatewayService(AppProperties properties, ObjectMapper objectMapper) {
+    public RazorpayGatewayService(
+            AppProperties properties,
+            ObjectMapper objectMapper,
+            RustPaymentGatewayClient rustClient) {
         this.config = properties.getRazorpay();
         this.objectMapper = objectMapper;
+        this.rustClient = rustClient;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
@@ -41,6 +48,13 @@ public class RazorpayGatewayService {
     }
 
     public ProviderOrder createOrder(long amountPaise, String receipt, Map<String, String> notes) {
+        if (rustClient.isRustMode()) {
+            RustIntentResult res = rustClient.createIntent(receipt, amountPaise, "razorpay");
+            if (!res.getConfigured() || res.getProviderOrderId() == null) {
+                throw new IllegalStateException("PAYMENT_NOT_CONFIGURED");
+            }
+            return new ProviderOrder(res.getProviderOrderId(), res.getAmountPaise(), res.getCurrency());
+        }
         if (!config.isConfigured()) {
             throw new IllegalStateException("PAYMENT_NOT_CONFIGURED");
         }
@@ -77,7 +91,13 @@ public class RazorpayGatewayService {
     }
 
     public boolean verifyCheckoutSignature(String orderId, String paymentId, String suppliedSignature) {
-        if (!config.isConfigured() || orderId == null || paymentId == null || suppliedSignature == null) {
+        if (orderId == null || paymentId == null || suppliedSignature == null) {
+            return false;
+        }
+        if (rustClient.isRustMode()) {
+            return rustClient.verifyCheckoutSignature(orderId, paymentId, suppliedSignature);
+        }
+        if (!config.isConfigured()) {
             return false;
         }
         String expected = hmacSha256Hex(orderId + "|" + paymentId, config.getKeySecret());
@@ -85,8 +105,14 @@ public class RazorpayGatewayService {
     }
 
     public boolean verifyWebhookSignature(String rawPayload, String suppliedSignature) {
+        if (rawPayload == null || suppliedSignature == null) {
+            return false;
+        }
+        if (rustClient.isRustMode()) {
+            return rustClient.verifyRazorpayWebhook(rawPayload, suppliedSignature);
+        }
         String secret = config.getWebhookSecret();
-        if (secret == null || secret.isBlank() || rawPayload == null || suppliedSignature == null) {
+        if (secret == null || secret.isBlank()) {
             return false;
         }
         String expected = hmacSha256Hex(rawPayload, secret);

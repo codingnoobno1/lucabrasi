@@ -1,5 +1,6 @@
 package com.lucabrasi.backend.platform
 
+import com.lucabrasi.backend.payments.RustPaymentGatewayClient
 import com.lucabrasi.backend.service.RazorpayGatewayService
 import com.lucabrasi.backend.service.StoreSettingsService
 import org.springframework.stereotype.Service
@@ -24,7 +25,8 @@ data class PlatformRuntimeInfo(
 @Service
 class PlatformRuntimeService(
     private val storeSettingsService: StoreSettingsService,
-    private val razorpayGatewayService: RazorpayGatewayService
+    private val razorpayGatewayService: RazorpayGatewayService,
+    private val rustPaymentGatewayClient: RustPaymentGatewayClient
 ) {
     fun currentRuntime(): PlatformRuntimeInfo {
         val settings = storeSettingsService.get()
@@ -36,7 +38,7 @@ class PlatformRuntimeService(
             kotlinEnabled = true,
             kotlinVersion = KotlinVersion.CURRENT.toString(),
             javaVersion = System.getProperty("java.version") ?: "21",
-            paymentGatewayMode = "embedded-spring",
+            paymentGatewayMode = rustPaymentGatewayClient.activeModeLabel(),
             razorpayConfigured = razorpayGatewayService.isConfigured()
         )
     }

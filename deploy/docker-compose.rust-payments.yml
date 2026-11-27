@@ -1,0 +1,49 @@
+# Luca Brasi International — Optional Rust Payment Switch Overlay
+# Layer on top of deploy/docker-compose.vm.yml anytime to shift payment execution
+# and HMAC signature verification from embedded Spring to the Rust microservice:
+#
+#   docker compose --env-file /etc/lucabrasi/.env.production \
+#     -f /opt/lucabrasi/deploy/docker-compose.vm.yml \
+#     -f /opt/lucabrasi/deploy/docker-compose.rust-payments.yml up -d
+#
+# Memory footprint: +64m cap (actual Rust runtime ~10-15 MiB) on existing 4 GiB VM.
+
+services:
+  payment-gateway-rust:
+    image: ${RUST_PAYMENT_IMAGE:-ghcr.io/codingnoobno1/lucabrasi-payment-gateway-rust}:${RUST_PAYMENT_IMAGE_TAG:?Set immutable RUST_PAYMENT_IMAGE_TAG (e.g. sha-abcdef123456)}
+    container_name: lucabrasi-payment-gateway-rust
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+    networks:
+      - proxy_net
+    environment:
+      PORT: 8090
+      PAYMENT_DEFAULT_PROVIDER: ${PAYMENT_DEFAULT_PROVIDER:-razorpay}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      HYPERSWITCH_BASE_URL: ${HYPERSWITCH_BASE_URL:-https://sandbox.hyperswitch.io}
+      HYPERSWITCH_API_KEY: ${HYPERSWITCH_API_KEY:-}
+      JUSPAY_WEBHOOK_SECRET: ${JUSPAY_WEBHOOK_SECRET:-}
+      INTERNAL_SHARED_SECRET: ${PAYMENT_GATEWAY_INTERNAL_TOKEN:-}
+      RUST_LOG: info
+    expose:
+      - "8090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    depends_on:
+      postgres:
+        condition: service_healthy
+      payment-gateway-rust:
+        condition: service_healthy
+    environment:
+      PAYMENT_GATEWAY_MODE: rust
+      RUST_PAYMENT_GATEWAY_URL: http://payment-gateway-rust:8090
+      PAYMENT_GATEWAY_INTERNAL_TOKEN: ${PAYMENT_GATEWAY_INTERNAL_TOKEN:-}

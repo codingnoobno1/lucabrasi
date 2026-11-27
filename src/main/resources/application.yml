@@ -93,3 +93,7 @@ app:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  payments:
+    mode: ${PAYMENT_GATEWAY_MODE:embedded}
+    rust-url: ${RUST_PAYMENT_GATEWAY_URL:http://payment-gateway-rust:8090}
+    internal-token: ${PAYMENT_GATEWAY_INTERNAL_TOKEN:}
