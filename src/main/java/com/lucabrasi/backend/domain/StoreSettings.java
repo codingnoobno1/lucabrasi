@@ -40,6 +40,27 @@ public class StoreSettings {
     @Column(name = "default_offer_title", nullable = false, length = 120)
     private String defaultOfferTitle = "Launch Offer";
 
+    @Column(name = "instagram_url", length = 500)
+    private String instagramUrl = "https://www.instagram.com/lucabrasiinternational/";
+
+    @Column(name = "facebook_url", length = 500)
+    private String facebookUrl = "https://www.facebook.com/lucabrasiinternational/";
+
+    @Column(name = "linkedin_url", length = 500)
+    private String linkedinUrl = "https://www.linkedin.com/company/luca-brasi-international/";
+
+    @Column(name = "owner_name", length = 120)
+    private String ownerName = "Tarun";
+
+    @Column(name = "owner_title", length = 160)
+    private String ownerTitle = "Founder & Managing Director, Luca Brasi International";
+
+    @Column(name = "owner_description", columnDefinition = "TEXT")
+    private String ownerDescription = "Driven by a passion for timeless menswear and authentic full-grain leather craftsmanship, Tarun founded Luca Brasi International in Yamuna Nagar, Haryana with a clear vision: bring international-standard formal footwear, tailored shirts, blazers, and modern essentials across India through honest materials, trusted showroom partners, and personal accountability on every order.";
+
+    @Column(name = "owner_photo_url", length = 500)
+    private String ownerPhotoUrl = "";
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
@@ -70,5 +91,19 @@ public class StoreSettings {
     public void setFlatDeliveryFee(Integer flatDeliveryFee) { this.flatDeliveryFee = flatDeliveryFee; }
     public String getDefaultOfferTitle() { return defaultOfferTitle; }
     public void setDefaultOfferTitle(String defaultOfferTitle) { this.defaultOfferTitle = defaultOfferTitle; }
+    public String getInstagramUrl() { return instagramUrl; }
+    public void setInstagramUrl(String instagramUrl) { this.instagramUrl = instagramUrl; }
+    public String getFacebookUrl() { return facebookUrl; }
+    public void setFacebookUrl(String facebookUrl) { this.facebookUrl = facebookUrl; }
+    public String getLinkedinUrl() { return linkedinUrl; }
+    public void setLinkedinUrl(String linkedinUrl) { this.linkedinUrl = linkedinUrl; }
+    public String getOwnerName() { return ownerName; }
+    public void setOwnerName(String ownerName) { this.ownerName = ownerName; }
+    public String getOwnerTitle() { return ownerTitle; }
+    public void setOwnerTitle(String ownerTitle) { this.ownerTitle = ownerTitle; }
+    public String getOwnerDescription() { return ownerDescription; }
+    public void setOwnerDescription(String ownerDescription) { this.ownerDescription = ownerDescription; }
+    public String getOwnerPhotoUrl() { return ownerPhotoUrl; }
+    public void setOwnerPhotoUrl(String ownerPhotoUrl) { this.ownerPhotoUrl = ownerPhotoUrl; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

@@ -76,7 +76,14 @@ public class StorefrontApiController {
                 s.getFreeDeliveryThreshold(),
                 s.getFlatDeliveryFee(),
                 s.getDefaultOfferTitle(),
-                razorpayGatewayService.isConfigured()
+                razorpayGatewayService.isConfigured(),
+                s.getInstagramUrl() != null ? s.getInstagramUrl() : "",
+                s.getFacebookUrl() != null ? s.getFacebookUrl() : "",
+                s.getLinkedinUrl() != null ? s.getLinkedinUrl() : "",
+                s.getOwnerName() != null ? s.getOwnerName() : "",
+                s.getOwnerTitle() != null ? s.getOwnerTitle() : "",
+                s.getOwnerDescription() != null ? s.getOwnerDescription() : "",
+                s.getOwnerPhotoUrl() != null ? s.getOwnerPhotoUrl() : ""
         );
     }
 

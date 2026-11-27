@@ -36,6 +36,13 @@ public class StoreSettingsService {
         current.setFreeDeliveryThreshold(Math.max(0, updated.getFreeDeliveryThreshold()));
         current.setFlatDeliveryFee(Math.max(0, updated.getFlatDeliveryFee()));
         current.setDefaultOfferTitle(updated.getDefaultOfferTitle());
+        current.setInstagramUrl(updated.getInstagramUrl());
+        current.setFacebookUrl(updated.getFacebookUrl());
+        current.setLinkedinUrl(updated.getLinkedinUrl());
+        current.setOwnerName(updated.getOwnerName());
+        current.setOwnerTitle(updated.getOwnerTitle());
+        current.setOwnerDescription(updated.getOwnerDescription());
+        current.setOwnerPhotoUrl(updated.getOwnerPhotoUrl());
         return repository.save(current);
     }
 }

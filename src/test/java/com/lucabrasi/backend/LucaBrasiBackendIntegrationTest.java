@@ -433,4 +433,49 @@ class LucaBrasiBackendIntegrationTest {
         mockMvc.perform(get("/delivery-partner")).andExpect(status().isOk());
         mockMvc.perform(get("/brand-partner")).andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(username = "admin@lucabrasiinternational.com", roles = "ADMIN")
+    void socialLinksAndTarunOwnerProfileExposeInStoreConfigAndSaveFromAdmin() throws Exception {
+        // 1. Seeded V5 Tarun founder profile and social links are returned by /api/v1/store/config
+        mockMvc.perform(get("/api/v1/store/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ownerName").value("Tarun"))
+                .andExpect(jsonPath("$.ownerTitle", containsString("Founder")))
+                .andExpect(jsonPath("$.ownerDescription", containsString("Tarun")))
+                .andExpect(jsonPath("$.instagramUrl", containsString("instagram.com")))
+                .andExpect(jsonPath("$.facebookUrl", containsString("facebook.com")))
+                .andExpect(jsonPath("$.linkedinUrl", containsString("linkedin.com")));
+
+        // 2. Admin can update social links, owner bio, and upload a profile photo directly via /admin/settings
+        MockMultipartFile ownerPhoto = new MockMultipartFile(
+                "ownerPhotoFile", "tarun.jpg", "image/jpeg", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00});
+        mockMvc.perform(multipart("/admin/settings")
+                        .file(ownerPhoto)
+                        .with(csrf())
+                        .param("brandName", "Luca Brasi International")
+                        .param("address", "218, Lakshmi Garden, Yamuna Nagar, Haryana")
+                        .param("email", "lucabrasiinternational@gmail.com")
+                        .param("whatsappNumber", "919999999999")
+                        .param("supportPhone", "+91 99999 99999")
+                        .param("supportHours", "Mon - Sat, 10 AM - 7 PM")
+                        .param("activeThemeId", "royal-blue-prestige")
+                        .param("freeDeliveryThreshold", "2999")
+                        .param("flatDeliveryFee", "149")
+                        .param("defaultOfferTitle", "Launch Offer")
+                        .param("instagramUrl", "https://www.instagram.com/lucabrasi_official/")
+                        .param("facebookUrl", "https://www.facebook.com/lucabrasi_official/")
+                        .param("linkedinUrl", "https://www.linkedin.com/in/tarun-lucabrasi/")
+                        .param("ownerName", "Tarun")
+                        .param("ownerTitle", "Founder & Managing Director")
+                        .param("ownerDescription", "Tarun leads Luca Brasi International from Yamuna Nagar with a focus on leather craftsmanship."))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("success"));
+
+        mockMvc.perform(get("/api/v1/store/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.instagramUrl").value("https://www.instagram.com/lucabrasi_official/"))
+                .andExpect(jsonPath("$.linkedinUrl").value("https://www.linkedin.com/in/tarun-lucabrasi/"))
+                .andExpect(jsonPath("$.ownerPhotoUrl", startsWith("/media/brand/")));
+    }
 }

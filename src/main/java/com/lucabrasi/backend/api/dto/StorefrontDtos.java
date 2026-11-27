@@ -19,7 +19,14 @@ public final class StorefrontDtos {
             int freeDeliveryThreshold,
             int flatDeliveryFee,
             String defaultOfferTitle,
-            boolean razorpayConfigured
+            boolean razorpayConfigured,
+            String instagramUrl,
+            String facebookUrl,
+            String linkedinUrl,
+            String ownerName,
+            String ownerTitle,
+            String ownerDescription,
+            String ownerPhotoUrl
     ) {}
 
     public record CategoryDto(

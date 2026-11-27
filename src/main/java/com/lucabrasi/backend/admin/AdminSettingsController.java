@@ -2,11 +2,13 @@ package com.lucabrasi.backend.admin;
 
 import com.lucabrasi.backend.config.AppProperties;
 import com.lucabrasi.backend.domain.StoreSettings;
+import com.lucabrasi.backend.service.MediaStorageService;
 import com.lucabrasi.backend.service.StoreSettingsService;
 import java.util.List;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
@@ -26,10 +28,15 @@ public class AdminSettingsController {
     );
 
     private final StoreSettingsService settingsService;
+    private final MediaStorageService mediaStorageService;
     private final AppProperties properties;
 
-    public AdminSettingsController(StoreSettingsService settingsService, AppProperties properties) {
+    public AdminSettingsController(
+            StoreSettingsService settingsService,
+            MediaStorageService mediaStorageService,
+            AppProperties properties) {
         this.settingsService = settingsService;
+        this.mediaStorageService = mediaStorageService;
         this.properties = properties;
     }
 
@@ -61,20 +68,65 @@ public class AdminSettingsController {
             @RequestParam int freeDeliveryThreshold,
             @RequestParam int flatDeliveryFee,
             @RequestParam String defaultOfferTitle,
+            @RequestParam(required = false) String instagramUrl,
+            @RequestParam(required = false) String facebookUrl,
+            @RequestParam(required = false) String linkedinUrl,
+            @RequestParam(required = false) String ownerName,
+            @RequestParam(required = false) String ownerTitle,
+            @RequestParam(required = false) String ownerDescription,
+            @RequestParam(required = false) String ownerPhotoUrl,
+            @RequestParam(value = "ownerPhotoFile", required = false) MultipartFile ownerPhotoFile,
+            @RequestParam(defaultValue = "false") boolean removeOwnerPhoto,
             RedirectAttributes ra) {
-        StoreSettings s = new StoreSettings();
-        s.setBrandName(brandName.trim());
-        s.setAddress(address.trim());
-        s.setEmail(email.trim());
-        s.setWhatsappNumber(whatsappNumber != null ? whatsappNumber.trim() : "");
-        s.setSupportPhone(supportPhone != null ? supportPhone.trim() : "");
-        s.setSupportHours(supportHours != null ? supportHours.trim() : "");
-        s.setActiveThemeId(activeThemeId.trim());
-        s.setFreeDeliveryThreshold(freeDeliveryThreshold);
-        s.setFlatDeliveryFee(flatDeliveryFee);
-        s.setDefaultOfferTitle(defaultOfferTitle.trim());
-        settingsService.update(s);
-        ra.addFlashAttribute("success", "Saved Luca Brasi store settings to PostgreSQL.");
+        try {
+            StoreSettings existing = settingsService.get();
+            StoreSettings s = new StoreSettings();
+            s.setBrandName(brandName.trim());
+            s.setAddress(address.trim());
+            s.setEmail(email.trim());
+            s.setWhatsappNumber(whatsappNumber != null ? whatsappNumber.trim() : "");
+            s.setSupportPhone(supportPhone != null ? supportPhone.trim() : "");
+            s.setSupportHours(supportHours != null ? supportHours.trim() : "");
+            s.setActiveThemeId(activeThemeId.trim());
+            s.setFreeDeliveryThreshold(freeDeliveryThreshold);
+            s.setFlatDeliveryFee(flatDeliveryFee);
+            s.setDefaultOfferTitle(defaultOfferTitle.trim());
+            s.setInstagramUrl(cleanSocialUrl(instagramUrl));
+            s.setFacebookUrl(cleanSocialUrl(facebookUrl));
+            s.setLinkedinUrl(cleanSocialUrl(linkedinUrl));
+            s.setOwnerName(ownerName != null ? ownerName.trim() : "");
+            s.setOwnerTitle(ownerTitle != null ? ownerTitle.trim() : "");
+            s.setOwnerDescription(ownerDescription != null ? ownerDescription.trim() : "");
+
+            if (ownerPhotoFile != null && !ownerPhotoFile.isEmpty()) {
+                MediaStorageService.StoredMedia stored = mediaStorageService.store(ownerPhotoFile, "brand");
+                if (!"IMAGE".equalsIgnoreCase(stored.mediaType())) {
+                    throw new IllegalArgumentException("Owner profile photo must be an image (JPG, PNG, WebP, or AVIF).");
+                }
+                s.setOwnerPhotoUrl(stored.deliveryUrl());
+            } else if (removeOwnerPhoto) {
+                s.setOwnerPhotoUrl("");
+            } else if (ownerPhotoUrl != null) {
+                s.setOwnerPhotoUrl(ownerPhotoUrl.trim());
+            } else {
+                s.setOwnerPhotoUrl(existing.getOwnerPhotoUrl() != null ? existing.getOwnerPhotoUrl() : "");
+            }
+
+            settingsService.update(s);
+            ra.addFlashAttribute("success", "Saved store settings, social links, and owner profile.");
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", "Could not save store settings: " + ex.getMessage());
+        }
         return "redirect:/admin/settings";
+    }
+
+    private String cleanSocialUrl(String raw) {
+        if (raw == null) return "";
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return "";
+        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+            return "https://" + trimmed;
+        }
+        return trimmed;
     }
 }
