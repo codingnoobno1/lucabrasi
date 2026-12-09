@@ -1,0 +1,125 @@
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Payments | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
+      <main class="main">
+        <div class="topbar">
+          <div>
+            <span class="kicker">Control / Payments</span>
+            <h1>Payments</h1>
+            <p>Review recorded order payments and provider references.</p>
+          </div>
+          <a class="btn" th:href="@{/admin/refunds}">Refund requests →</a>
+        </div>
+        <nav class="tabs" aria-label="Payment sections">
+          <a class="active" th:href="@{/admin/payments}">Transactions</a
+          ><a th:href="@{/admin/refunds}">Refunds &amp; policies</a
+          ><a th:href="@{/admin/coupons}">Dealer coupons</a>
+        </nav>
+        <nav class="tabs" aria-label="Payment states">
+          <a
+            th:href="@{/admin/payments}"
+            th:classappend="${payment == ''} ? 'active'"
+            >All payments</a
+          ><a
+            th:each="p : ${paymentStatuses}"
+            th:href="@{/admin/payments(payment=${p})}"
+            th:classappend="${payment == p} ? 'active'"
+            th:text="${#strings.capitalize(#strings.toLowerCase(p))}"
+          ></a>
+        </nav>
+        <div class="alert alert-info">
+          Statuses below are the application's recorded order states. This
+          screen does not perform live provider reconciliation or initiate
+          refunds.
+        </div>
+        <section class="card">
+          <p
+            class="section-label"
+            th:text="${ordersPage.totalElements} + ' matching orders'"
+          ></p>
+          <div class="table-wrap" th:if="${!ordersPage.empty}">
+            <table class="mobile-records">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Customer</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                  <th>Provider reference</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="o : ${ordersPage.content}">
+                  <td th:text="${o.orderCode}"></td>
+                  <td th:text="${o.customerName}"></td>
+                  <td th:text="'₹' + ${o.totalRupees}"></td>
+                  <td th:text="${o.paymentMethod}"></td>
+                  <td>
+                    <span
+                      class="badge"
+                      th:classappend="${o.paymentStatus == 'PAID'} ? 'badge-ok' : 'badge-warn'"
+                      th:text="${o.paymentStatus}"
+                    ></span>
+                  </td>
+                  <td>
+                    <code
+                      th:text="${o.razorpayPaymentId ?: 'No payment reference'}"
+                    ></code>
+                  </td>
+                  <td>
+                    <a
+                      class="btn btn-sm"
+                      th:href="@{'/admin/orders/' + ${o.id}}"
+                      >View order</a
+                    >
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="empty-state" th:if="${ordersPage.empty}">
+            <strong>No matching payments</strong>No recorded orders have this
+            payment state.
+          </div>
+          <nav
+            class="pagination"
+            aria-label="Payment pages"
+            th:if="${ordersPage.totalPages > 1}"
+          >
+            <span th:text="'Page ' + ${ordersPage.number + 1}"></span>
+            <div class="inline-form">
+              <a
+                class="btn btn-sm"
+                th:if="${ordersPage.hasPrevious()}"
+                th:href="@{/admin/payments(page=${ordersPage.number - 1},payment=${payment})}"
+                >Previous</a
+              ><a
+                class="btn btn-sm"
+                th:if="${ordersPage.hasNext()}"
+                th:href="@{/admin/payments(page=${ordersPage.number + 1},payment=${payment})}"
+                >Next</a
+              >
+            </div>
+          </nav>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -76,7 +76,9 @@ public class SecurityConfig {
                 .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/admin/login", "/admin/admin.css", "/admin/luca-brasi-monogram.svg", "/seed-media/**", "/favicon.ico", "/error").permitAll()
+                .requestMatchers("/", "/admin/login", "/admin/admin.css", "/admin/admin.js", "/admin/luca-brasi-monogram.svg", "/seed-media/**", "/favicon.ico", "/error").permitAll()
+                .requestMatchers("/admin/dispatch", "/admin/coverage", "/admin/customers", "/admin/messages", "/admin/payments")
+                    .hasAnyRole("ADMIN", "OPERATIONS")
                 .requestMatchers("/admin/settings", "/admin/settings/**").hasRole("ADMIN")
                 .requestMatchers("/admin/products", "/admin/products/**", "/admin/pricing", "/admin/pricing/**")
                     .hasAnyRole("ADMIN", "CATALOG_EDITOR")

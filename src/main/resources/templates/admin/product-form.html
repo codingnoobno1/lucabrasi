@@ -1,99 +1,309 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title th:text="${product.id != null} ? 'Edit ' + ${product.name} : 'New Product'">Product Form</title>
-    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
-</head>
-<body>
-<div class="shell">
-    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title
+      th:text="${product.id != null} ? 'Edit ' + ${product.name} : 'New Product'"
+    >
+      Product Form
+    </title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
 
-    <main class="main">
+      <main class="main">
         <div class="topbar">
-            <div>
-                <span class="kicker">Product Editor &amp; On-VM Media Upload</span>
-                <h1 th:text="${product.id != null} ? ${product.name} : 'Create New Product'"></h1>
-            </div>
-            <a class="btn" th:href="@{/admin/products}">← Back to Products</a>
+          <div>
+            <span class="kicker">Catalog studio / Product editor</span>
+            <h1
+              th:text="${product.id != null} ? ${product.name} : 'Create New Product'"
+            ></h1>
+          </div>
+          <a class="btn" th:href="@{/admin/products}">← Back to Products</a>
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
 
         <section class="card">
-            <h2>Product Details</h2>
-            <form th:action="@{/admin/products/save}" method="post" style="display:flex; flex-direction:column; gap:16px">
-                <input type="hidden" name="id" th:value="${product.id}"/>
+          <h2>Product Details</h2>
+          <form
+            th:action="@{/admin/products/save}"
+            method="post"
+            style="display: flex; flex-direction: column; gap: 16px"
+          >
+            <input type="hidden" name="id" th:value="${product.id}" />
 
-                <div class="form-grid">
-                    <label class="field">SKU Code <input type="text" name="skuCode" required th:value="${product.skuCode}" placeholder="LB-SH-006"/></label>
-                    <label class="field">Product Name <input type="text" name="name" required th:value="${product.name}"/></label>
-                    <label class="field">URL Slug (auto if blank) <input type="text" name="slug" th:value="${product.slug}"/></label>
-                    <label class="field">Category
-                        <select name="categoryId" required>
-                            <option th:each="c : ${categories}" th:value="${c.id}"
-                                    th:text="${c.name} + (${c.active} ? '' : ' (Inactive)')"
-                                    th:selected="${product.category != null and product.category.id == c.id}"></option>
-                        </select>
-                    </label>
-                    <label class="field">MRP (₹) <input type="number" name="mrp" min="1" required th:value="${product.mrp}"/></label>
-                    <label class="field">Selling Price (₹) <input type="number" name="price" min="1" required th:value="${product.price}"/></label>
-                    <label class="field">Offer Title <input type="text" name="offerTitle" required th:value="${product.offerTitle}"/></label>
-                    <label class="field">Badge <input type="text" name="badge" th:value="${product.badge}" placeholder="Bestseller / New Arrival"/></label>
-                    <label class="field">Stock Quantity <input type="number" name="stockQuantity" min="0" required th:value="${product.stockQuantity}"/></label>
-                    <label class="field">Primary Image URL <input type="text" name="primaryImageUrl" th:value="${product.primaryImageUrl}" placeholder="/media/products/..."/></label>
-                    <label class="field">Product Video URL (MP4 / uploaded) <input type="text" name="videoUrl" th:value="${product.videoUrl}"/></label>
-                </div>
+            <div class="form-grid">
+              <label class="field"
+                >SKU Code
+                <input
+                  type="text"
+                  name="skuCode"
+                  required
+                  th:value="${product.skuCode}"
+                  placeholder="LB-SH-006"
+              /></label>
+              <label class="field"
+                >Product Name
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  th:value="${product.name}"
+              /></label>
+              <label class="field"
+                >URL Slug (auto if blank)
+                <input type="text" name="slug" th:value="${product.slug}"
+              /></label>
+              <label class="field"
+                >Category
+                <select name="categoryId" required>
+                  <option
+                    th:each="c : ${categories}"
+                    th:value="${c.id}"
+                    th:text="${c.name} + (${c.active} ? '' : ' (Inactive)')"
+                    th:selected="${product.category != null and product.category.id == c.id}"
+                  ></option>
+                </select>
+              </label>
+              <label class="field"
+                >MRP (₹)
+                <input
+                  type="number"
+                  name="mrp"
+                  min="1"
+                  required
+                  th:value="${product.mrp}"
+              /></label>
+              <label class="field"
+                >Selling Price (₹)
+                <input
+                  type="number"
+                  name="price"
+                  min="1"
+                  required
+                  th:value="${product.price}"
+              /></label>
+              <label class="field"
+                >Offer Title
+                <input
+                  type="text"
+                  name="offerTitle"
+                  required
+                  th:value="${product.offerTitle}"
+              /></label>
+              <label class="field"
+                >Badge
+                <input
+                  type="text"
+                  name="badge"
+                  th:value="${product.badge}"
+                  placeholder="Bestseller / New Arrival"
+              /></label>
+              <label class="field"
+                >Stock Quantity
+                <input
+                  type="number"
+                  name="stockQuantity"
+                  min="0"
+                  required
+                  th:value="${product.stockQuantity}"
+              /></label>
+              <label class="field"
+                >Primary Image URL
+                <input
+                  type="text"
+                  name="primaryImageUrl"
+                  th:value="${product.primaryImageUrl}"
+                  placeholder="/media/products/..."
+              /></label>
+              <label class="field"
+                >Product Video URL (MP4 / uploaded)
+                <input
+                  type="text"
+                  name="videoUrl"
+                  th:value="${product.videoUrl}"
+              /></label>
+            </div>
 
-                <label class="field">Description <textarea name="description" rows="3" required th:text="${product.description}"></textarea></label>
-                <div class="form-grid">
-                    <label class="field">Material Summary <input type="text" name="material" th:value="${product.material}"/></label>
-                    <label class="field">Care Instructions <input type="text" name="care" th:value="${product.care}"/></label>
-                </div>
-                <div class="form-grid">
-                    <label class="field">Sizes JSON (e.g. ["6","7","8","9","10"]) <textarea name="sizesJson" rows="2" th:text="${product.sizesJson}"></textarea></label>
-                    <label class="field">Colours JSON (e.g. [{"name":"Black","hex":"#111"}]) <textarea name="coloursJson" rows="2" th:text="${product.coloursJson}"></textarea></label>
-                </div>
-                <label class="field">Specifications JSON <textarea name="specificationsJson" rows="3" th:text="${product.specificationsJson}"></textarea></label>
+            <label class="field"
+              >Description
+              <textarea
+                name="description"
+                rows="3"
+                required
+                th:text="${product.description}"
+              ></textarea>
+            </label>
+            <div class="form-grid">
+              <label class="field"
+                >Material Summary
+                <input
+                  type="text"
+                  name="material"
+                  th:value="${product.material}"
+              /></label>
+              <label class="field"
+                >Care Instructions
+                <input type="text" name="care" th:value="${product.care}"
+              /></label>
+            </div>
+            <div class="form-grid">
+              <fieldset class="variant-editor">
+                <legend>Sizes</legend>
+                <textarea
+                  aria-label="Sizes data"
+                  name="sizesJson"
+                  rows="2"
+                  data-json-editor="sizes"
+                  th:text="${product.sizesJson}"
+                ></textarea>
+              </fieldset>
+              <fieldset class="variant-editor">
+                <legend>Colours</legend>
+                <textarea
+                  aria-label="Colours data"
+                  name="coloursJson"
+                  rows="2"
+                  data-json-editor="colours"
+                  th:text="${product.coloursJson}"
+                ></textarea>
+              </fieldset>
+            </div>
+            <fieldset class="variant-editor">
+              <legend>Specifications</legend>
+              <textarea
+                aria-label="Specifications data"
+                name="specificationsJson"
+                rows="3"
+                data-json-editor="specs"
+                th:text="${product.specificationsJson}"
+              ></textarea>
+            </fieldset>
 
-                <div class="inline-form">
-                    <label class="checkbox-row"><input type="checkbox" name="active" value="true" th:checked="${product.active == null or product.active}"/> Active on storefront</label>
-                    <label class="checkbox-row"><input type="checkbox" name="featured" value="true" th:checked="${product.featured}"/> Featured piece</label>
-                </div>
+            <div class="inline-form">
+              <label class="checkbox-row"
+                ><input
+                  type="checkbox"
+                  name="active"
+                  value="true"
+                  th:checked="${product.active == null or product.active}"
+                />
+                Active on storefront</label
+              >
+              <label class="checkbox-row"
+                ><input
+                  type="checkbox"
+                  name="featured"
+                  value="true"
+                  th:checked="${product.featured}"
+                />
+                Featured piece</label
+              >
+            </div>
 
-                <div><button type="submit" class="btn btn-primary">Save Product to PostgreSQL</button></div>
-            </form>
+            <div>
+              <button type="submit" class="btn btn-primary">
+                Save product
+              </button>
+            </div>
+          </form>
         </section>
 
         <section class="card" th:if="${product.id != null}">
-            <h2>On-VM Image &amp; Video Gallery (Upload 4–5 Photos)</h2>
-            <p style="color:var(--text-muted); font-size:13px; margin-top:-6px">Files are saved directly onto the Azure VM media directory and served at <code>/media/products/...</code>.</p>
+          <h2>Product photos &amp; video</h2>
+          <p class="section-label">
+            Add clear product angles, detail shots and an optional video. Choose
+            a primary thumbnail for the storefront.
+          </p>
 
-            <form th:action="@{'/admin/products/' + ${product.id} + '/media'}" method="post" enctype="multipart/form-data" class="form-grid" style="align-items:end">
-                <label class="field">Choose Photo / MP4 Video <input type="file" name="file" accept="image/*,video/mp4,video/webm" required/></label>
-                <label class="field">Alt Text / Angle Label <input type="text" name="altText" placeholder="Side profile / leather detail"/></label>
-                <label class="checkbox-row" style="padding-bottom:10px"><input type="checkbox" name="makePrimary" value="true"/> Set as primary thumbnail</label>
-                <div><button type="submit" class="btn btn-primary">Upload to VM Store</button></div>
-            </form>
-
-            <div class="media-grid">
-                <div class="media-tile">
-                    <img th:src="${product.primaryImageUrl}" alt="Primary image"/>
-                    <small class="badge badge-gold">Primary Image</small>
-                    <code style="font-size:11px; word-break:break-all" th:text="${product.primaryImageUrl}"></code>
-                </div>
-                <div class="media-tile" th:each="m : ${mediaItems}">
-                    <img th:if="${m.mediaType == 'IMAGE'}" th:src="${m.url}" th:alt="${m.altText}"/>
-                    <div th:if="${m.mediaType == 'VIDEO'}" style="height:120px; display:grid; place-items:center; background:#07162f; border-radius:6px">VIDEO</div>
-                    <small style="color:var(--text-muted)" th:text="${m.altText}"></small>
-                    <form th:action="@{'/admin/products/' + ${product.id} + '/media/' + ${m.id} + '/delete'}" method="post">
-                        <button type="submit" class="btn btn-danger btn-sm" style="width:100%">Delete</button>
-                    </form>
-                </div>
+          <form
+            th:action="@{'/admin/products/' + ${product.id} + '/media'}"
+            method="post"
+            enctype="multipart/form-data"
+            class="form-grid"
+            style="align-items: end"
+          >
+            <label class="field"
+              >Choose Photo / MP4 Video
+              <input
+                type="file"
+                name="file"
+                accept="image/*,video/mp4,video/webm"
+                required
+            /></label>
+            <label class="field"
+              >Alt Text / Angle Label
+              <input
+                type="text"
+                name="altText"
+                placeholder="Side profile / leather detail"
+            /></label>
+            <label class="checkbox-row" style="padding-bottom: 10px"
+              ><input type="checkbox" name="makePrimary" value="true" /> Set as
+              primary thumbnail</label
+            >
+            <div>
+              <button type="submit" class="btn btn-primary">
+                Upload media
+              </button>
             </div>
+          </form>
+
+          <div class="media-grid">
+            <div class="media-tile">
+              <img th:src="${product.primaryImageUrl}" alt="Primary image" />
+              <small class="badge badge-gold">Primary Image</small>
+              <code
+                style="font-size: 11px; word-break: break-all"
+                th:text="${product.primaryImageUrl}"
+              ></code>
+            </div>
+            <div class="media-tile" th:each="m : ${mediaItems}">
+              <img
+                th:if="${m.mediaType == 'IMAGE'}"
+                th:src="${m.url}"
+                th:alt="${m.altText}"
+              />
+              <div
+                th:if="${m.mediaType == 'VIDEO'}"
+                style="
+                  height: 120px;
+                  display: grid;
+                  place-items: center;
+                  background: #edf2fc;
+                  border-radius: 6px;
+                "
+              >
+                VIDEO
+              </div>
+              <small
+                style="color: var(--text-muted)"
+                th:text="${m.altText}"
+              ></small>
+              <form
+                th:action="@{'/admin/products/' + ${product.id} + '/media/' + ${m.id} + '/delete'}"
+                method="post"
+                data-confirm="Permanently delete this media file?"
+              >
+                <button
+                  type="submit"
+                  class="btn btn-danger btn-sm"
+                  style="width: 100%"
+                >
+                  Delete
+                </button>
+              </form>
+            </div>
+          </div>
         </section>
-    </main>
-</div>
-</body>
+      </main>
+    </div>
+  </body>
 </html>

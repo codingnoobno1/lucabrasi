@@ -1,43 +1,181 @@
-<!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="en">
-<body>
-<aside th:fragment="sidebar(activePage, storefrontUrl)" class="sidebar">
-    <div class="brand">
-        <img th:src="@{/admin/luca-brasi-monogram.svg}" alt="Luca Brasi"/>
-        <div>
-            <strong>Luca Brasi</strong>
-            <small>Main Admin</small>
-        </div>
-    </div>
-
-    <nav class="nav" aria-label="Admin navigation">
-        <a th:href="@{/admin}" th:classappend="${activePage == 'dashboard'} ? 'active'">Overview</a>
-        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/orders}" th:classappend="${activePage == 'orders'} ? 'active'">Orders &amp; Accept</a>
-        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/brand-partners}" th:classappend="${activePage == 'brand-partners'} ? 'active'">Brand Partners</a>
-        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/delivery-partners}" th:classappend="${activePage == 'delivery-partners'} ? 'active'">Delivery Partners</a>
-        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/collabs}" th:classappend="${activePage == 'collabs'} ? 'active'">Collab Requests</a>
-        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/refunds}" th:classappend="${activePage == 'refunds'} ? 'active'">Refunds &amp; Policies</a>
-        <a sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')" th:href="@{/admin/products}" th:classappend="${activePage == 'products'} ? 'active'">Products &amp; Media</a>
-        <a sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')" th:href="@{/admin/pricing}" th:classappend="${activePage == 'pricing'} ? 'active'">Pricing &amp; Offers</a>
-        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/coupons}" th:classappend="${activePage == 'coupons'} ? 'active'">20 Dealer Coupons</a>
-        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/enquiries}" th:classappend="${activePage == 'enquiries'} ? 'active'">Partner Enquiries</a>
-        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/reviews}" th:classappend="${activePage == 'reviews'} ? 'active'">Customer Reviews</a>
-        <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/settings}" th:classappend="${activePage == 'settings'} ? 'active'">Store Settings</a>
-    </nav>
-
-    <div class="sidebar-foot">
-        <a sec:authorize="hasRole('ADMIN')" class="btn btn-sm" th:href="@{/brand-partner}">Brand Partner Portal ↗</a>
-        <a sec:authorize="hasRole('ADMIN')" class="btn btn-sm" th:href="@{/delivery-partner}">Delivery Rider Portal ↗</a>
-        <a class="btn btn-sm" th:href="${storefrontUrl}" target="_blank" rel="noopener">Open Storefront ↗</a>
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <body>
+    <aside th:fragment="sidebar(activePage, storefrontUrl)" class="sidebar">
+      <div class="brand">
+        <img th:src="@{/admin/luca-brasi-monogram.svg}" alt="" />
+        <div><strong>Luca Brasi</strong><small>Operations</small></div>
+        <button
+          class="sidebar-toggle"
+          type="button"
+          data-nav-toggle
+          aria-controls="admin-navigation"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          Menu
+        </button>
+      </div>
+      <nav class="nav" id="admin-navigation" aria-label="Admin navigation">
+        <span class="nav-label">Workspace</span>
+        <a
+          th:href="@{/admin}"
+          th:classappend="${activePage == 'dashboard'} ? 'active'"
+          th:attr="aria-current=${activePage == 'dashboard' ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10 12 3l9 7v10H3z M9 20v-7h6v7" /></svg
+          ><span>Overview</span></a
+        >
+        <a
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          th:href="@{/admin/orders}"
+          th:classappend="${activePage == 'orders'} ? 'active'"
+          th:attr="aria-current=${activePage == 'orders' ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5" /></svg
+          ><span>Orders</span></a
+        >
+        <a
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          th:href="@{/admin/dispatch}"
+          th:classappend="${activePage == 'dispatch'} ? 'active'"
+          th:attr="aria-current=${activePage == 'dispatch' ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 6h11v12H3z M14 10h4l3 4v4h-7 M7 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M17 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6"
+            /></svg
+          ><span>Dispatch</span></a
+        >
+        <span class="nav-label" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          >Network</span
+        >
+        <a
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          th:href="@{/admin/brand-partners}"
+          th:classappend="${activePage == 'brand-partners' or activePage == 'enquiries' or activePage == 'collabs'} ? 'active'"
+          th:attr="aria-current=${(activePage == 'brand-partners' or activePage == 'enquiries' or activePage == 'collabs') ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10h18L18 4H6z M5 10v10h14V10 M9 20v-6h6v6" /></svg
+          ><span>Brand partners</span></a
+        >
+        <a
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          th:href="@{/admin/delivery-partners}"
+          th:classappend="${activePage == 'delivery-partners'} ? 'active'"
+          th:attr="aria-current=${activePage == 'delivery-partners' ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a6 6 0 0 1 12 0v3 M17 4a4 4 0 0 1 0 8 M18 15a5 5 0 0 1 4 6"
+            /></svg
+          ><span>Delivery partners</span></a
+        >
+        <a
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          th:href="@{/admin/coverage}"
+          th:classappend="${activePage == 'coverage'} ? 'active'"
+          th:attr="aria-current=${activePage == 'coverage' ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13z M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6"
+            /></svg
+          ><span>PIN coverage</span></a
+        >
+        <span class="nav-label">Growth</span>
+        <a
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          th:href="@{/admin/customers}"
+          th:classappend="${activePage == 'customers'} ? 'active'"
+          th:attr="aria-current=${activePage == 'customers' ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a6 6 0 0 1 12 0v3 M17 4h5 M17 9h5 M17 14h5"
+            /></svg
+          ><span>Customer contacts</span></a
+        >
+        <a
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          th:href="@{/admin/messages}"
+          th:classappend="${activePage == 'messages'} ? 'active'"
+          th:attr="aria-current=${activePage == 'messages' ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 5h18v14H3z M3 6l9 7 9-7" /></svg
+          ><span>Message studio</span></a
+        >
+        <a
+          sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')"
+          th:href="@{/admin/products}"
+          th:classappend="${activePage == 'products' or activePage == 'pricing'} ? 'active'"
+          th:attr="aria-current=${(activePage == 'products' or activePage == 'pricing') ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="m12 3 10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5"
+            /></svg
+          ><span>Catalog studio</span></a
+        >
+        <span class="nav-label">Control</span>
+        <a
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          th:href="@{/admin/payments}"
+          th:classappend="${activePage == 'payments' or activePage == 'refunds' or activePage == 'coupons'} ? 'active'"
+          th:attr="aria-current=${(activePage == 'payments' or activePage == 'refunds' or activePage == 'coupons') ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 5h18v14H3z M3 10h18 M6 15h4" /></svg
+          ><span>Payments</span></a
+        >
+        <a
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          th:href="@{/admin/reviews}"
+          th:classappend="${activePage == 'reviews'} ? 'active'"
+          th:attr="aria-current=${activePage == 'reviews' ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" /></svg
+          ><span>Reviews</span></a
+        >
+        <a
+          sec:authorize="hasRole('ADMIN')"
+          th:href="@{/admin/settings}"
+          th:classappend="${activePage == 'settings'} ? 'active'"
+          th:attr="aria-current=${activePage == 'settings' ? 'page' : null}"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2"
+            /></svg
+          ><span>Settings</span></a
+        >
+      </nav>
+      <div class="sidebar-foot">
+        <span class="account-label" sec:authentication="name"></span>
+        <a
+          class="btn btn-sm"
+          th:href="${storefrontUrl}"
+          target="_blank"
+          rel="noopener"
+          >Open storefront ↗</a
+        >
         <form th:action="@{/admin/logout}" method="post">
-            <button type="submit" class="btn btn-danger btn-sm" style="width:100%">Sign Out</button>
+          <button type="submit" class="btn btn-sm" style="width: 100%">
+            Sign out
+          </button>
         </form>
+      </div>
+    </aside>
+    <div th:fragment="flashes">
+      <div
+        th:if="${success}"
+        class="alert alert-ok"
+        role="status"
+        th:text="${success}"
+      ></div>
+      <div
+        th:if="${error}"
+        class="alert alert-err"
+        role="alert"
+        th:text="${error}"
+      ></div>
     </div>
-</aside>
-
-<div th:fragment="flashes">
-    <div th:if="${success}" class="alert alert-ok" th:text="${success}"></div>
-    <div th:if="${error}" class="alert alert-err" th:text="${error}"></div>
-</div>
-</body>
+  </body>
 </html>

@@ -1,56 +1,176 @@
-<!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title>Customer Reviews | Luca Brasi Admin</title>
-    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
-</head>
-<body>
-<div class="shell">
-    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
-
-    <main class="main">
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reviews | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
+      <main class="main">
         <div class="topbar">
-            <div>
-                <span class="kicker">Social Proof Moderation</span>
-                <h1>Customer Ratings &amp; Reviews</h1>
-            </div>
+          <div>
+            <span class="kicker">Control / Customer feedback</span>
+            <h1>Reviews &amp; moderation</h1>
+            <p>
+              Review feedback, manage visibility and check purchase
+              verification.
+            </p>
+          </div>
         </div>
-
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
-
+        <nav class="tabs" aria-label="Review visibility">
+          <a
+            th:href="@{/admin/reviews(q=${q})}"
+            th:classappend="${visibility == 'ALL'} ? 'active'"
+            >All reviews</a
+          ><a
+            th:href="@{/admin/reviews(visibility='PUBLISHED',q=${q})}"
+            th:classappend="${visibility == 'PUBLISHED'} ? 'active'"
+            >Published</a
+          ><a
+            th:href="@{/admin/reviews(visibility='HIDDEN',q=${q})}"
+            th:classappend="${visibility == 'HIDDEN'} ? 'active'"
+            >Hidden</a
+          >
+        </nav>
         <section class="card">
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Product</th><th>Reviewer</th><th>Rating</th><th>Review</th><th>Status</th><th>Actions</th></tr></thead>
-                    <tbody>
-                    <tr th:each="r : ${reviews}">
-                        <td th:text="${r.product.name}"></td>
-                        <td><strong th:text="${r.reviewerName}"></strong><br/><small style="color:var(--text-muted)" th:text="${r.reviewerCity}"></small></td>
-                        <td><span class="badge badge-gold" th:text="'★ ' + ${r.rating} + '/5'"></span></td>
-                        <td><strong th:text="${r.title}"></strong><br/><span style="color:var(--text-muted)" th:text="${r.comment}"></span></td>
-                        <td><span class="badge" th:classappend="${r.approved} ? 'badge-ok' : 'badge-warn'" th:text="${r.approved} ? 'Published' : 'Hidden'"></span></td>
-                        <td class="inline-form">
-                            <form th:action="@{'/admin/reviews/' + ${r.id} + '/toggle'}" method="post">
-                                <button type="submit" class="btn btn-sm" th:text="${r.approved} ? 'Hide' : 'Publish'"></button>
-                            </form>
-                            <form th:action="@{'/admin/reviews/' + ${r.id} + '/delete'}" method="post">
-                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                            </form>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
+          <form class="toolbar" th:action="@{/admin/reviews}" method="get">
+            <input
+              type="hidden"
+              name="visibility"
+              th:value="${visibility}"
+            /><label class="field search-field"
+              >Search all reviews<input
+                type="search"
+                name="q"
+                th:value="${q}"
+                placeholder="Product, reviewer or review text" /></label
+            ><button class="btn btn-primary" type="submit">
+              Search reviews</button
+            ><a class="btn" th:href="@{/admin/reviews}">Reset</a>
+          </form>
+          <p
+            class="section-label"
+            th:text="${reviewsPage.totalElements} + ' matching reviews'"
+          ></p>
+          <div class="table-wrap" th:if="${!reviewsPage.empty}">
+            <table class="mobile-records">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Reviewer</th>
+                  <th>Rating</th>
+                  <th>Review</th>
+                  <th>Visibility</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="r : ${reviews}">
+                  <td><strong th:text="${r.product.name}"></strong></td>
+                  <td>
+                    <strong th:text="${r.reviewerName}"></strong><br /><small
+                      class="muted"
+                      th:text="${r.reviewerCity}"
+                    ></small
+                    ><br /><span
+                      class="badge"
+                      th:classappend="${r.verifiedPurchase} ? 'badge-ok' : ''"
+                      th:text="${r.verifiedPurchase} ? 'Verified purchase' : 'Unverified purchase'"
+                    ></span>
+                  </td>
+                  <td>
+                    <span
+                      class="badge badge-warn"
+                      th:text="'★ ' + ${r.rating} + '/5'"
+                    ></span>
+                  </td>
+                  <td class="review-copy">
+                    <strong th:text="${r.title}"></strong>
+                    <p th:text="${r.comment}"></p>
+                    <small
+                      class="muted"
+                      th:text="${#temporals.format(r.createdAt, 'dd MMM yyyy', 'Asia/Kolkata')}"
+                    ></small>
+                  </td>
+                  <td>
+                    <span
+                      class="badge"
+                      th:classappend="${r.approved} ? 'badge-ok' : 'badge-warn'"
+                      th:text="${r.approved} ? 'Published' : 'Hidden'"
+                    ></span>
+                  </td>
+                  <td>
+                    <div class="review-actions">
+                      <form
+                        th:action="@{'/admin/reviews/' + ${r.id} + '/toggle'}"
+                        method="post"
+                      >
+                        <button
+                          type="submit"
+                          class="btn btn-sm"
+                          th:text="${r.approved} ? 'Hide review' : 'Publish review'"
+                        ></button>
+                      </form>
+                      <details class="danger-menu">
+                        <summary>More</summary>
+                        <p class="muted">
+                          Permanent deletion cannot be undone.
+                        </p>
+                        <form
+                          th:action="@{'/admin/reviews/' + ${r.id} + '/delete'}"
+                          method="post"
+                          data-confirm="Permanently delete this review? This cannot be undone."
+                        >
+                          <button type="submit" class="btn btn-danger btn-sm">
+                            Delete permanently
+                          </button>
+                        </form>
+                      </details>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="empty-state" th:if="${reviewsPage.empty}">
+            <strong>No matching reviews</strong>Try a different search or
+            visibility filter.
+          </div>
+          <nav
+            class="pagination"
+            aria-label="Review pages"
+            th:if="${reviewsPage.totalPages > 1}"
+          >
+            <span
+              th:text="'Page ' + ${reviewsPage.number + 1} + ' of ' + ${reviewsPage.totalPages}"
+            ></span>
+            <div class="inline-form">
+              <a
+                class="btn btn-sm"
+                th:if="${reviewsPage.hasPrevious()}"
+                th:href="@{/admin/reviews(page=${reviewsPage.number - 1},q=${q},visibility=${visibility})}"
+                >Previous</a
+              ><a
+                class="btn btn-sm"
+                th:if="${reviewsPage.hasNext()}"
+                th:href="@{/admin/reviews(page=${reviewsPage.number + 1},q=${q},visibility=${visibility})}"
+                >Next</a
+              >
             </div>
-            <p th:if="${reviewsPage.totalElements == 0}">No customer reviews yet.</p>
-            <nav class="inline-form" aria-label="Review pages" th:if="${reviewsPage.totalPages > 1}">
-                <a class="btn btn-sm" th:if="${reviewsPage.hasPrevious()}" th:href="@{/admin/reviews(page=${reviewsPage.number - 1})}">Previous</a>
-                <span th:text="'Page ' + ${reviewsPage.number + 1} + ' of ' + ${reviewsPage.totalPages}"></span>
-                <a class="btn btn-sm" th:if="${reviewsPage.hasNext()}" th:href="@{/admin/reviews(page=${reviewsPage.number + 1})}">Next</a>
-            </nav>
+          </nav>
         </section>
-    </main>
-</div>
-</body>
+      </main>
+    </div>
+  </body>
 </html>

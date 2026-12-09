@@ -1,106 +1,225 @@
-<!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title>Delivery Partner Portal | Luca Brasi International</title>
-    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
-</head>
-<body>
-<div class="shell">
-    <aside class="sidebar">
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery workspace | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
         <div class="brand">
-            <img th:src="@{/admin/luca-brasi-monogram.svg}" alt="Luca Brasi"/>
-            <div>
-                <strong>Luca Brasi</strong>
-                <small>Delivery Rider Portal</small>
-            </div>
+          <img th:src="@{/admin/luca-brasi-monogram.svg}" alt="" />
+          <div><strong>Luca Brasi</strong><small>Delivery partner</small></div>
         </div>
-        <nav class="nav">
-            <a th:href="@{/delivery-partner}" class="active">My Delivery Manifest</a>
-            <a th:if="${isAdminPreview}" th:href="@{/admin}">← Back to Main Admin</a>
+        <nav class="nav" aria-label="Delivery navigation">
+          <span class="nav-label">My workspace</span
+          ><a href="#delivery-stops" class="active">My deliveries</a
+          ><a href="#my-coverage">My coverage &amp; COD</a
+          ><a th:if="${isAdminPreview}" th:href="@{/admin}">Back to admin →</a>
         </nav>
         <div class="sidebar-foot">
-            <form th:action="@{/admin/logout}" method="post">
-                <button type="submit" class="btn btn-danger btn-sm" style="width:100%">Sign Out</button>
-            </form>
+          <span class="account-label" th:text="${userEmail}"></span>
+          <form th:action="@{/admin/logout}" method="post">
+            <button class="btn btn-sm" type="submit">Sign out</button>
+          </form>
         </div>
-    </aside>
-
-    <main class="main">
+      </aside>
+      <main class="main">
         <div class="topbar">
-            <div>
-                <span class="kicker">Luca Brasi Delivery Partner Mobile Web Portal</span>
-                <h1 th:text="${partner != null} ? ${partner.fullName} + ' (' + ${partner.partnerCode} + ')' : 'Delivery Partner Portal (Admin Preview)'">Delivery Portal</h1>
-            </div>
-            <span class="badge badge-ok" th:if="${partner != null}" th:text="${partner.hubCity} + ' · ' + ${partner.vehicleType}"></span>
+          <div>
+            <span class="kicker">Delivery partner / My workspace</span>
+            <h1
+              th:text="${partner != null} ? 'Hello, ' + ${partner.fullName} : 'Delivery workspace preview'"
+            ></h1>
+            <p>
+              Your assigned stops, delivery progress and collection details.
+            </p>
+          </div>
+          <span
+            class="badge badge-gold"
+            th:if="${partner != null}"
+            th:text="${partner.hubCity}"
+          ></span>
         </div>
-
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
-
-        <section class="kpi-grid" th:if="${partner != null}">
-            <div class="kpi gold">
-                <span>Assigned Stops</span>
-                <strong th:text="${#lists.size(deliveries)}">0</strong>
-                <small>Active &amp; completed orders</small>
-            </div>
-            <div class="kpi">
-                <span>Completed Deliveries</span>
-                <strong th:text="${partner.deliveriesCompleted}">0</strong>
-                <small>Verified with doorstep OTP</small>
-            </div>
-            <div class="kpi">
-                <span>COD Cash in Hand</span>
-                <strong th:text="'₹' + ${partner.codCollectedRupees}">₹0</strong>
-                <small th:text="'Limit: ₹' + ${partner.codLimitRupees}"></small>
-            </div>
-            <div class="kpi">
-                <span>Serviceable PIN Zones</span>
-                <strong th:text="${partner.hubCity}">Hub</strong>
-                <small th:text="${partner.serviceablePincodes ?: 'Assigned by HQ'}"></small>
-            </div>
+        <section
+          class="kpi-grid four"
+          th:if="${partner != null}"
+          id="my-coverage"
+        >
+          <div class="kpi">
+            <span>Assigned stops</span
+            ><strong th:text="${#lists.size(deliveries)}"></strong
+            ><small>Including completed deliveries</small>
+          </div>
+          <div class="kpi">
+            <span>Completed deliveries</span
+            ><strong th:text="${partner.deliveriesCompleted}"></strong
+            ><small>Recorded deliveries</small>
+          </div>
+          <div class="kpi">
+            <span>COD cash held</span
+            ><strong th:text="'₹' + ${partner.codCollectedRupees}"></strong
+            ><small th:text="'Limit ₹' + ${partner.codLimitRupees}"></small>
+          </div>
+          <div class="kpi">
+            <span>My PIN coverage</span
+            ><strong
+              style="font-size: 18px"
+              th:text="${partner.serviceablePincodes ?: 'Not configured'}"
+            ></strong
+            ><small th:text="${partner.vehicleType}"></small>
+          </div>
         </section>
-
-        <section class="card">
-            <h2>Assigned Delivery Stops (<span th:text="${#lists.size(deliveries)}"></span>)</h2>
-            <div th:if="${!#lists.isEmpty(deliveries)}" style="display:flex; flex-direction:column; gap:14px">
-                <div th:each="d : ${deliveries}" style="border:1px solid rgba(201,164,93,0.3); border-radius:8px; padding:14px; background:rgba(255,255,255,0.02)">
-                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px">
-                        <div>
-                            <strong style="font-size:16px" th:text="${d.orderCode}"></strong>
-                            <span class="badge badge-gold" style="margin-left:8px" th:text="${d.deliveryStatus}"></span>
-                            <span class="badge" th:classappend="${d.paymentStatus == 'PAID'} ? 'badge-ok' : 'badge-warn'" th:text="${d.paymentStatus} + ' · ₹' + ${d.totalRupees}"></span>
-                        </div>
-                        <a class="btn btn-sm" th:href="'tel:' + ${d.customerPhone}" th:text="'Call ' + ${d.customerPhone}">Call</a>
-                    </div>
-                    <p style="margin:4px 0">
-                        <strong th:text="${d.customerName}"></strong> —
-                        <span th:text="${d.shippingAddress} + ', ' + ${d.city} + ' - ' + ${d.pincode}"></span>
-                    </p>
-                    <p th:if="${d.deliveryProofNote != null}" style="font-size:13px; color:var(--gold-400); margin:4px 0" th:text="'Proof / Note: ' + ${d.deliveryProofNote}"></p>
-
-                    <div th:if="${d.deliveryStatus != 'DELIVERED'}" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:flex-end">
-                        <form th:action="@{'/delivery-partner/orders/' + ${d.id} + '/action'}" method="post" class="inline-form">
-                            <button type="submit" name="action" value="ACCEPT_DELIVERY" class="btn btn-sm">1. Accept</button>
-                            <button type="submit" name="action" value="PICKED_UP" class="btn btn-sm">2. Picked Up</button>
-                            <button type="submit" name="action" value="OUT_FOR_DELIVERY" class="btn btn-sm">3. Out for Delivery</button>
-                        </form>
-                        <form th:action="@{'/delivery-partner/orders/' + ${d.id} + '/action'}" method="post" class="inline-form" style="gap:6px">
-                            <input type="text" name="deliveryOtp" maxlength="6" placeholder="4-digit Customer OTP" style="width:155px" required/>
-                            <input type="number" name="codCollectedRupees" min="0" placeholder="COD ₹ (optional)" style="width:130px"/>
-                            <input type="text" name="proofNote" placeholder="Doorstep handover note" style="width:180px"/>
-                            <button type="submit" name="action" value="DELIVERED" class="btn btn-primary btn-sm">✓ Mark Delivered</button>
-                        </form>
-                        <form th:action="@{'/delivery-partner/orders/' + ${d.id} + '/action'}" method="post" class="inline-form" style="gap:6px">
-                            <input type="text" name="proofNote" placeholder="Failed reason" style="width:150px"/>
-                            <button type="submit" name="action" value="FAILED_ATTEMPT" class="btn btn-danger btn-sm">Failed Attempt</button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-            <p th:if="${#lists.isEmpty(deliveries)}" style="color:var(--text-muted)">No deliveries assigned yet.</p>
+        <section id="delivery-stops">
+          <h2>My deliveries</h2>
+          <div class="grid-2">
+            <article class="card delivery-stop" th:each="d : ${deliveries}">
+              <div class="card-head">
+                <h2 th:text="${d.orderCode}"></h2>
+                <span
+                  class="badge badge-gold"
+                  th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(d.deliveryStatus, '_', ' ')))}"
+                ></span>
+              </div>
+              <p>
+                <strong th:text="${d.customerName}"></strong><br /><span
+                  class="muted"
+                  th:text="${d.shippingAddress} + ', ' + ${d.city} + ' · PIN ' + ${d.pincode}"
+                ></span>
+              </p>
+              <div class="inline-form">
+                <span
+                  class="badge"
+                  th:classappend="${d.paymentStatus == 'PAID'} ? 'badge-ok' : 'badge-warn'"
+                  th:text="${d.paymentStatus} + ' · ₹' + ${d.totalRupees}"
+                ></span
+                ><a class="btn btn-sm" th:href="'tel:' + ${d.customerPhone}"
+                  >Call customer</a
+                >
+              </div>
+              <p
+                class="muted"
+                th:if="${d.deliveryProofNote != null}"
+                th:text="'Delivery note: ' + ${d.deliveryProofNote}"
+              ></p>
+              <div th:if="${d.deliveryStatus != 'DELIVERED'}">
+                <form
+                  class="inline-form"
+                  style="margin-top: 18px"
+                  th:action="@{'/delivery-partner/orders/' + ${d.id} + '/action'}"
+                  method="post"
+                >
+                  <button
+                    type="submit"
+                    name="action"
+                    value="ACCEPT_DELIVERY"
+                    class="btn btn-sm"
+                  >
+                    Accept stop</button
+                  ><button
+                    type="submit"
+                    name="action"
+                    value="PICKED_UP"
+                    class="btn btn-sm"
+                  >
+                    Picked up</button
+                  ><button
+                    type="submit"
+                    name="action"
+                    value="OUT_FOR_DELIVERY"
+                    class="btn btn-sm"
+                  >
+                    Out for delivery
+                  </button>
+                </form>
+                <details class="delivery-complete">
+                  <summary>Complete delivery</summary>
+                  <p class="muted">
+                    Ask the customer for the delivery code. Record only cash
+                    actually collected.
+                  </p>
+                  <form
+                    th:action="@{'/delivery-partner/orders/' + ${d.id} + '/action'}"
+                    method="post"
+                    style="display: grid; gap: 12px"
+                  >
+                    <label class="field"
+                      >Customer delivery code<input
+                        type="text"
+                        name="deliveryOtp"
+                        inputmode="numeric"
+                        pattern="[0-9]{4}"
+                        maxlength="4"
+                        autocomplete="one-time-code"
+                        placeholder="4-digit code"
+                        required /></label
+                    ><label class="field"
+                      >Cash collected (₹)<input
+                        type="number"
+                        name="codCollectedRupees"
+                        min="0"
+                        placeholder="0 if none" /></label
+                    ><label class="field"
+                      >Handover note<input
+                        type="text"
+                        name="proofNote"
+                        placeholder="Optional note" /></label
+                    ><button
+                      type="submit"
+                      name="action"
+                      value="DELIVERED"
+                      class="btn btn-primary"
+                    >
+                      Confirm delivery
+                    </button>
+                  </form>
+                </details>
+                <details class="delivery-complete">
+                  <summary>Report a failed attempt</summary>
+                  <form
+                    th:action="@{'/delivery-partner/orders/' + ${d.id} + '/action'}"
+                    method="post"
+                    style="display: grid; gap: 12px"
+                  >
+                    <label class="field"
+                      >What happened?<input
+                        type="text"
+                        name="proofNote"
+                        placeholder="Customer unavailable, address issue…"
+                        required /></label
+                    ><button
+                      type="submit"
+                      name="action"
+                      value="FAILED_ATTEMPT"
+                      class="btn btn-danger"
+                    >
+                      Record failed attempt
+                    </button>
+                  </form>
+                </details>
+              </div>
+              <p
+                class="badge badge-ok"
+                th:if="${d.deliveryStatus == 'DELIVERED'}"
+              >
+                Delivery completed
+              </p>
+            </article>
+          </div>
+          <div class="card empty-state" th:if="${#lists.isEmpty(deliveries)}">
+            <strong>No deliveries assigned</strong>New stops will appear here
+            when your operations team assigns them.
+          </div>
         </section>
-    </main>
-</div>
-</body>
+      </main>
+    </div>
+  </body>
 </html>

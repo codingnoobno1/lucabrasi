@@ -33,10 +33,17 @@ public class AdminOrderController {
     }
 
     @GetMapping
-    public String listOrders(@RequestParam(defaultValue = "0") int page, Model model) {
+    public String listOrders(@RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "ALL") String status,
+            @RequestParam(defaultValue = "ALL") String payment, Model model) {
         model.addAttribute("activePage", "orders");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
-        var ordersPage = orderService.listOrdersPage(page);
+        var ordersPage = orderService.searchOrders(page, q, status, payment);
+        model.addAttribute("q", q);
+        model.addAttribute("status", status);
+        model.addAttribute("payment", payment);
+        model.addAttribute("paymentStatuses", PAYMENT_STATUSES);
         model.addAttribute("ordersPage", ordersPage);
         model.addAttribute("orders", ordersPage.getContent());
         return "admin/orders";
@@ -94,13 +101,12 @@ public class AdminOrderController {
     @PostMapping("/{id}/update")
     public String updateOrder(
             @PathVariable Long id,
-            @RequestParam String paymentStatus,
             @RequestParam String fulfillmentStatus,
             @RequestParam(required = false) String courierName,
             @RequestParam(required = false) String trackingNumber,
             @RequestParam(required = false) String trackingUrl,
             RedirectAttributes ra) {
-        var updated = orderService.updateFulfillment(id, paymentStatus, fulfillmentStatus, courierName, trackingNumber, trackingUrl);
+        var updated = orderService.updateFulfillment(id, null, fulfillmentStatus, courierName, trackingNumber, trackingUrl);
         ra.addFlashAttribute("success", "Updated order " + updated.getOrderCode() + " (" + updated.getPaymentStatus() + " / " + updated.getFulfillmentStatus() + ").");
         return "redirect:/admin/orders/" + id;
     }

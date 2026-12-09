@@ -332,6 +332,32 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public Page<CustomerOrder> searchOrders(int page, String query, String status, String payment) {
+        String text = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        return orderRepository.findAll((root, cq, cb) -> {
+            var predicate = cb.conjunction();
+            if (!text.isEmpty()) {
+                predicate = cb.and(predicate, cb.or(
+                        cb.gt(cb.locate(cb.lower(root.get("orderCode")), text), 0),
+                        cb.gt(cb.locate(cb.lower(root.get("customerName")), text), 0),
+                        cb.gt(cb.locate(cb.lower(root.get("customerEmail")), text), 0),
+                        cb.gt(cb.locate(root.get("customerPhone"), text), 0),
+                        cb.gt(cb.locate(root.get("pincode"), text), 0)));
+            }
+            if ("PENDING_ACCEPTANCE".equals(status)) {
+                predicate = cb.and(predicate, cb.equal(root.get("acceptanceStatus"), status));
+            } else if (List.of("CONFIRMED", "QUALITY_CHECKED", "PACKED", "SHIPPED", "IN_TRANSIT", "DELIVERED", "CANCELLED").contains(status)) {
+                predicate = cb.and(predicate, cb.equal(root.get("fulfillmentStatus"), status));
+            }
+            if (List.of("PENDING", "PAID", "FAILED", "REFUNDED").contains(payment)) {
+                predicate = cb.and(predicate, cb.equal(root.get("paymentStatus"), payment));
+            }
+            return predicate;
+        }, PageRequest.of(Math.max(0, page), 25,
+                org.springframework.data.domain.Sort.by("createdAt", "id").descending()));
+    }
+
+    @Transactional(readOnly = true)
     public CustomerOrder getOrder(Long id) {
         return orderRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + id));

@@ -1,105 +1,343 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Store Settings | Luca Brasi Admin</title>
-    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
-</head>
-<body>
-<div class="shell">
-    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
 
-    <main class="main">
+      <main class="main">
         <div class="topbar">
-            <div>
-                <span class="kicker">Brand Configuration &amp; Runtime Health</span>
-                <h1>Store Settings</h1>
-            </div>
+          <div>
+            <span class="kicker">Brand Configuration &amp; Runtime Health</span>
+            <h1>Store Settings</h1>
+          </div>
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
 
         <section class="card">
-            <h2>Identity, Social Media &amp; Founder Profile</h2>
-            <form th:action="@{/admin/settings}" method="post" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:20px">
-                <div class="form-grid">
-                    <label class="field">Brand Name <input type="text" name="brandName" required th:value="${settings.brandName}"/></label>
-                    <label class="field">Official Email <input type="email" name="email" required th:value="${settings.email}"/></label>
-                    <label class="field">WhatsApp Number (digits, e.g. 9198...) <input type="text" name="whatsappNumber" th:value="${settings.whatsappNumber}"/></label>
-                    <label class="field">Customer Care Phone <input type="text" name="supportPhone" th:value="${settings.supportPhone}"/></label>
-                    <label class="field">Support Hours <input type="text" name="supportHours" th:value="${settings.supportHours}"/></label>
-                    <label class="field">Active Storefront Theme
-                        <select name="activeThemeId">
-                            <option th:each="t : ${themes}" th:value="${t}" th:text="${t}" th:selected="${settings.activeThemeId == t}"></option>
-                        </select>
-                    </label>
-                    <label class="field">Free Delivery Threshold (₹) <input type="number" name="freeDeliveryThreshold" min="0" th:value="${settings.freeDeliveryThreshold}"/></label>
-                    <label class="field">Flat Delivery Fee Below Threshold (₹) <input type="number" name="flatDeliveryFee" min="0" th:value="${settings.flatDeliveryFee}"/></label>
-                    <label class="field">Default Promotional Title <input type="text" name="defaultOfferTitle" th:value="${settings.defaultOfferTitle}"/></label>
+          <h2>Brand identity &amp; contact details</h2>
+          <form
+            th:action="@{/admin/settings}"
+            method="post"
+            enctype="multipart/form-data"
+            style="display: flex; flex-direction: column; gap: 20px"
+          >
+            <div class="form-grid">
+              <label class="field"
+                >Brand Name
+                <input
+                  type="text"
+                  name="brandName"
+                  required
+                  th:value="${settings.brandName}"
+              /></label>
+              <label class="field"
+                >Official Email
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  th:value="${settings.email}"
+              /></label>
+              <label class="field"
+                >WhatsApp Number (digits, e.g. 9198...)
+                <input
+                  type="text"
+                  name="whatsappNumber"
+                  th:value="${settings.whatsappNumber}"
+              /></label>
+              <label class="field"
+                >Customer Care Phone
+                <input
+                  type="text"
+                  name="supportPhone"
+                  th:value="${settings.supportPhone}"
+              /></label>
+              <label class="field"
+                >Support Hours
+                <input
+                  type="text"
+                  name="supportHours"
+                  th:value="${settings.supportHours}"
+              /></label>
+              <label class="field"
+                >Active Storefront Theme
+                <select name="activeThemeId">
+                  <option
+                    th:each="t : ${themes}"
+                    th:value="${t}"
+                    th:text="${t}"
+                    th:selected="${settings.activeThemeId == t}"
+                  ></option>
+                </select>
+              </label>
+              <label class="field"
+                >Free Delivery Threshold (₹)
+                <input
+                  type="number"
+                  name="freeDeliveryThreshold"
+                  min="0"
+                  th:value="${settings.freeDeliveryThreshold}"
+              /></label>
+              <label class="field"
+                >Flat Delivery Fee Below Threshold (₹)
+                <input
+                  type="number"
+                  name="flatDeliveryFee"
+                  min="0"
+                  th:value="${settings.flatDeliveryFee}"
+              /></label>
+              <label class="field"
+                >Default Promotional Title
+                <input
+                  type="text"
+                  name="defaultOfferTitle"
+                  th:value="${settings.defaultOfferTitle}"
+              /></label>
+            </div>
+            <label class="field"
+              >Registered Address
+              <textarea
+                name="address"
+                rows="2"
+                required
+                th:text="${settings.address}"
+              ></textarea>
+            </label>
+
+            <hr
+              style="
+                border: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.1);
+                margin: 2px 0;
+              "
+            />
+
+            <div>
+              <h3 style="margin: 0 0 6px; color: var(--gold-400)">
+                Social Media Links (Shown in Storefront Footer &amp; Contact
+                Page)
+              </h3>
+              <p
+                style="
+                  margin: 0 0 12px;
+                  font-size: 13px;
+                  color: var(--text-muted);
+                "
+              >
+                Leave any channel blank to hide its icon on the storefront.
+                WhatsApp uses the WhatsApp Number field above.
+              </p>
+              <div class="form-grid">
+                <label class="field"
+                  >Instagram URL
+                  <input
+                    type="url"
+                    name="instagramUrl"
+                    placeholder="https://www.instagram.com/lucabrasiinternational/"
+                    th:value="${settings.instagramUrl}"
+                /></label>
+                <label class="field"
+                  >Facebook URL
+                  <input
+                    type="url"
+                    name="facebookUrl"
+                    placeholder="https://www.facebook.com/lucabrasiinternational/"
+                    th:value="${settings.facebookUrl}"
+                /></label>
+                <label class="field"
+                  >LinkedIn URL
+                  <input
+                    type="url"
+                    name="linkedinUrl"
+                    placeholder="https://www.linkedin.com/company/luca-brasi-international/"
+                    th:value="${settings.linkedinUrl}"
+                /></label>
+              </div>
+            </div>
+
+            <hr
+              style="
+                border: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.1);
+                margin: 2px 0;
+              "
+            />
+
+            <div>
+              <h3 style="margin: 0 0 6px; color: var(--gold-400)">
+                Founder / Owner Profile (Displayed at Bottom of Storefront &amp;
+                About Page)
+              </h3>
+              <p
+                style="
+                  margin: 0 0 14px;
+                  font-size: 13px;
+                  color: var(--text-muted);
+                "
+              >
+                Upload the founder&apos;s portrait photo and edit their name,
+                title, and story anytime.
+              </p>
+              <div
+                style="
+                  display: flex;
+                  gap: 18px;
+                  align-items: center;
+                  flex-wrap: wrap;
+                  margin-bottom: 14px;
+                  padding: 12px 14px;
+                  border: 1px solid rgba(201, 164, 93, 0.28);
+                  border-radius: 10px;
+                  background: rgba(255, 255, 255, 0.02);
+                "
+              >
+                <div
+                  style="
+                    width: 76px;
+                    height: 76px;
+                    border-radius: 50%;
+                    overflow: hidden;
+                    border: 2px solid var(--gold-400);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    background: rgba(201, 164, 93, 0.14);
+                    flex-shrink: 0;
+                  "
+                >
+                  <img
+                    th:if="${settings.ownerPhotoUrl != null && !settings.ownerPhotoUrl.isBlank()}"
+                    th:src="${settings.ownerPhotoUrl}"
+                    alt="Owner Profile Photo"
+                    style="width: 100%; height: 100%; object-fit: cover"
+                  />
+                  <span
+                    th:if="${settings.ownerPhotoUrl == null || settings.ownerPhotoUrl.isBlank()}"
+                    style="
+                      font-size: 28px;
+                      font-weight: 700;
+                      color: var(--gold-400);
+                    "
+                    th:text="${settings.ownerName != null && !settings.ownerName.isBlank()} ? ${#strings.substring(settings.ownerName, 0, 1).toUpperCase()} : 'T'"
+                    >T</span
+                  >
                 </div>
-                <label class="field">Registered Address <textarea name="address" rows="2" required th:text="${settings.address}"></textarea></label>
-
-                <hr style="border:none; border-top:1px solid rgba(255,255,255,0.1); margin:2px 0"/>
-
-                <div>
-                    <h3 style="margin:0 0 6px; color:var(--gold-400)">Social Media Links (Shown in Storefront Footer &amp; Contact Page)</h3>
-                    <p style="margin:0 0 12px; font-size:13px; color:var(--text-muted)">Leave any channel blank to hide its icon on the storefront. WhatsApp uses the WhatsApp Number field above.</p>
-                    <div class="form-grid">
-                        <label class="field">Instagram URL <input type="url" name="instagramUrl" placeholder="https://www.instagram.com/lucabrasiinternational/" th:value="${settings.instagramUrl}"/></label>
-                        <label class="field">Facebook URL <input type="url" name="facebookUrl" placeholder="https://www.facebook.com/lucabrasiinternational/" th:value="${settings.facebookUrl}"/></label>
-                        <label class="field">LinkedIn URL <input type="url" name="linkedinUrl" placeholder="https://www.linkedin.com/company/luca-brasi-international/" th:value="${settings.linkedinUrl}"/></label>
-                    </div>
+                <div
+                  style="
+                    flex: 1;
+                    min-width: 240px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                  "
+                >
+                  <label class="field"
+                    >Upload New Profile Photo (JPG, PNG, WebP, AVIF)
+                    <input
+                      type="file"
+                      name="ownerPhotoFile"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                    />
+                  </label>
+                  <label
+                    class="checkbox-row"
+                    th:if="${settings.ownerPhotoUrl != null && !settings.ownerPhotoUrl.isBlank()}"
+                  >
+                    <input
+                      type="checkbox"
+                      name="removeOwnerPhoto"
+                      value="true"
+                    />
+                    <span
+                      >Remove current photo (show gold monogram instead)</span
+                    >
+                  </label>
                 </div>
+              </div>
+              <div class="form-grid">
+                <label class="field"
+                  >Founder / Owner Name
+                  <input
+                    type="text"
+                    name="ownerName"
+                    placeholder="Tarun"
+                    th:value="${settings.ownerName}"
+                /></label>
+                <label class="field"
+                  >Founder Title / Role
+                  <input
+                    type="text"
+                    name="ownerTitle"
+                    placeholder="Founder &amp; Managing Director, Luca Brasi International"
+                    th:value="${settings.ownerTitle}"
+                /></label>
+                <label class="field"
+                  >Direct Photo URL (optional override)
+                  <input
+                    type="text"
+                    name="ownerPhotoUrl"
+                    placeholder="Auto-filled when you upload a photo above"
+                    th:value="${settings.ownerPhotoUrl}"
+                /></label>
+              </div>
+              <label class="field" style="margin-top: 12px"
+                >Founder / Owner Description (Bio shown in Footer &amp; About
+                Page)
+                <textarea
+                  name="ownerDescription"
+                  rows="4"
+                  placeholder="Write about the founder and brand vision..."
+                  th:text="${settings.ownerDescription}"
+                ></textarea>
+              </label>
+            </div>
 
-                <hr style="border:none; border-top:1px solid rgba(255,255,255,0.1); margin:2px 0"/>
-
-                <div>
-                    <h3 style="margin:0 0 6px; color:var(--gold-400)">Founder / Owner Profile (Displayed at Bottom of Storefront &amp; About Page)</h3>
-                    <p style="margin:0 0 14px; font-size:13px; color:var(--text-muted)">Upload the founder&apos;s portrait photo and edit their name, title, and story anytime.</p>
-                    <div style="display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin-bottom:14px; padding:12px 14px; border:1px solid rgba(201,164,93,0.28); border-radius:10px; background:rgba(255,255,255,0.02)">
-                        <div style="width:76px; height:76px; border-radius:50%; overflow:hidden; border:2px solid var(--gold-400); display:flex; align-items:center; justify-content:center; background:rgba(201,164,93,0.14); flex-shrink:0">
-                            <img th:if="${settings.ownerPhotoUrl != null && !settings.ownerPhotoUrl.isBlank()}"
-                                 th:src="${settings.ownerPhotoUrl}"
-                                 alt="Owner Profile Photo"
-                                 style="width:100%; height:100%; object-fit:cover"/>
-                            <span th:if="${settings.ownerPhotoUrl == null || settings.ownerPhotoUrl.isBlank()}"
-                                  style="font-size:28px; font-weight:700; color:var(--gold-400)"
-                                  th:text="${settings.ownerName != null && !settings.ownerName.isBlank()} ? ${#strings.substring(settings.ownerName, 0, 1).toUpperCase()} : 'T'">T</span>
-                        </div>
-                        <div style="flex:1; min-width:240px; display:flex; flex-direction:column; gap:8px">
-                            <label class="field">Upload New Profile Photo (JPG, PNG, WebP, AVIF)
-                                <input type="file" name="ownerPhotoFile" accept="image/jpeg,image/png,image/webp,image/avif"/>
-                            </label>
-                            <label class="checkbox-row" th:if="${settings.ownerPhotoUrl != null && !settings.ownerPhotoUrl.isBlank()}">
-                                <input type="checkbox" name="removeOwnerPhoto" value="true"/>
-                                <span>Remove current photo (show gold monogram instead)</span>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="form-grid">
-                        <label class="field">Founder / Owner Name <input type="text" name="ownerName" placeholder="Tarun" th:value="${settings.ownerName}"/></label>
-                        <label class="field">Founder Title / Role <input type="text" name="ownerTitle" placeholder="Founder &amp; Managing Director, Luca Brasi International" th:value="${settings.ownerTitle}"/></label>
-                        <label class="field">Direct Photo URL (optional override) <input type="text" name="ownerPhotoUrl" placeholder="Auto-filled when you upload a photo above" th:value="${settings.ownerPhotoUrl}"/></label>
-                    </div>
-                    <label class="field" style="margin-top:12px">Founder / Owner Description (Bio shown in Footer &amp; About Page)
-                        <textarea name="ownerDescription" rows="4" placeholder="Write about the founder and brand vision..." th:text="${settings.ownerDescription}"></textarea>
-                    </label>
-                </div>
-
-                <div><button type="submit" class="btn btn-primary">Save Settings, Socials &amp; Owner Profile</button></div>
-            </form>
+            <div>
+              <button type="submit" class="btn btn-primary">
+                Save Settings, Socials &amp; Owner Profile
+              </button>
+            </div>
+          </form>
         </section>
 
         <section class="card">
-            <h2>Infrastructure Diagnostics</h2>
-            <p style="margin:4px 0">Media Storage Provider: <strong th:text="${mediaProvider}"></strong></p>
-            <p style="margin:4px 0" th:if="${mediaProvider == 'local'}">On-VM Media Directory: <code th:text="${mediaStorageDir}"></code></p>
-            <p style="margin:4px 0" th:if="${mediaProvider == 'azure'}">Azure Blob Account: <code th:text="${azureStorageAccount}"></code> (containers: <code th:text="${azureImagesContainer}"></code>, <code th:text="${azureVideosContainer}"></code>)</p>
-            <p style="margin:4px 0">Admin TOTP MFA: <strong th:text="${adminTotpEnabled} ? 'ENABLED' : 'OPTIONAL (set APP_ADMIN_TOTP_SECRET to require 6-digit OTP)'"></strong></p>
-            <p style="margin:4px 0">Razorpay Payment Gateway: <strong th:text="${razorpayConfigured} ? 'CONFIGURED' : 'NOT CONFIGURED (set RAZORPAY_KEY_ID &amp; RAZORPAY_KEY_SECRET in VM .env)'"></strong></p>
+          <h2>Connection diagnostics</h2>
+          <p style="margin: 4px 0">
+            Media Storage Provider: <strong th:text="${mediaProvider}"></strong>
+          </p>
+          <p style="margin: 4px 0" th:if="${mediaProvider == 'local'}">
+            On-VM Media Directory: <code th:text="${mediaStorageDir}"></code>
+          </p>
+          <p style="margin: 4px 0" th:if="${mediaProvider == 'azure'}">
+            Azure Blob Account:
+            <code th:text="${azureStorageAccount}"></code> (containers:
+            <code th:text="${azureImagesContainer}"></code>,
+            <code th:text="${azureVideosContainer}"></code>)
+          </p>
+          <p style="margin: 4px 0">
+            Admin TOTP MFA:
+            <strong
+              th:text="${adminTotpEnabled} ? 'ENABLED' : 'OPTIONAL (set APP_ADMIN_TOTP_SECRET to require 6-digit OTP)'"
+            ></strong>
+          </p>
+          <p style="margin: 4px 0">
+            Razorpay Payment Gateway:
+            <strong
+              th:text="${razorpayConfigured} ? 'CONFIGURED' : 'NOT CONFIGURED (set RAZORPAY_KEY_ID &amp; RAZORPAY_KEY_SECRET in VM .env)'"
+            ></strong>
+          </p>
         </section>
-    </main>
-</div>
-</body>
+      </main>
+    </div>
+  </body>
 </html>

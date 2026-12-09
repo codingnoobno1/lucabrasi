@@ -1,0 +1,154 @@
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PIN coverage | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
+      <main class="main">
+        <div class="topbar">
+          <div>
+            <span class="kicker">Network / Serviceability</span>
+            <h1>PIN coverage</h1>
+            <p>
+              Check delivery options using your saved partner coverage rules.
+            </p>
+          </div>
+          <a class="btn" th:href="@{/admin/delivery-partners}"
+            >Manage riders →</a
+          >
+        </div>
+        <section class="card">
+          <form class="toolbar" th:action="@{/admin/coverage}" method="get">
+            <label class="field"
+              >Check a 6-digit PIN<input
+                type="text"
+                name="pin"
+                th:value="${pin}"
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                maxlength="6"
+                required
+                placeholder="e.g. 135001" /></label
+            ><button type="submit" class="btn btn-primary">
+              Check coverage
+            </button>
+          </form>
+          <div class="coverage-result" th:if="${coverage != null}">
+            <h2 th:text="'PIN ' + ${coverage.pincode}"></h2>
+            <span
+              class="badge"
+              th:classappend="${coverage.serviceable} ? 'badge-ok' : 'badge-warn'"
+              th:text="${coverage.serviceable} ? 'Delivery options available' : 'Check PIN'"
+            ></span>
+            <p th:text="${coverage.estimatedDeliveryMessage}"></p>
+            <div class="grid-2">
+              <div>
+                <h3>Matching delivery partners</h3>
+                <ul th:if="${!#lists.isEmpty(coverage.deliveryPartners)}">
+                  <li
+                    th:each="p : ${coverage.deliveryPartners}"
+                    th:text="${p}"
+                  ></li>
+                </ul>
+                <p
+                  class="muted"
+                  th:if="${#lists.isEmpty(coverage.deliveryPartners)}"
+                >
+                  No local rider matches this PIN.
+                </p>
+              </div>
+              <div>
+                <h3>Matching brand partners</h3>
+                <ul th:if="${!#lists.isEmpty(coverage.nearbyBrandPartners)}">
+                  <li
+                    th:each="p : ${coverage.nearbyBrandPartners}"
+                    th:text="${p}"
+                  ></li>
+                </ul>
+                <p
+                  class="muted"
+                  th:if="${#lists.isEmpty(coverage.nearbyBrandPartners)}"
+                >
+                  No partner hub matches this PIN.
+                </p>
+              </div>
+            </div>
+          </div>
+          <p class="section-label">
+            Delivery estimates are configured service descriptions, not live
+            courier quotes. Broader prefixes in saved rules cover every matching
+            PIN.
+          </p>
+        </section>
+        <div class="grid-2">
+          <section class="card">
+            <div class="card-head">
+              <h2>Approved partner coverage</h2>
+              <a th:href="@{/admin/brand-partners}">Edit →</a>
+            </div>
+            <div class="table-wrap">
+              <table class="mobile-records">
+                <thead>
+                  <tr>
+                    <th>Partner</th>
+                    <th>City</th>
+                    <th>PIN rules</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr th:each="p : ${brandPartners}">
+                    <td th:text="${p.businessName}"></td>
+                    <td th:text="${p.city}"></td>
+                    <td th:text="${p.serviceablePincodes ?: p.pincode}"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="muted" th:if="${#lists.isEmpty(brandPartners)}">
+              No approved partner coverage yet.
+            </p>
+          </section>
+          <section class="card">
+            <div class="card-head">
+              <h2>Active rider coverage</h2>
+              <a th:href="@{/admin/delivery-partners}">Edit →</a>
+            </div>
+            <div class="table-wrap">
+              <table class="mobile-records">
+                <thead>
+                  <tr>
+                    <th>Rider</th>
+                    <th>Hub</th>
+                    <th>PIN rules</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr th:each="p : ${deliveryPartners}">
+                    <td th:text="${p.fullName}"></td>
+                    <td th:text="${p.hubCity}"></td>
+                    <td th:text="${p.serviceablePincodes}"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="muted" th:if="${#lists.isEmpty(deliveryPartners)}">
+              No active riders yet.
+            </p>
+          </section>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

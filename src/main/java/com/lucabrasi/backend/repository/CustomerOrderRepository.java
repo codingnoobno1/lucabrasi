@@ -10,8 +10,9 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Long> {
+public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Long>, JpaSpecificationExecutor<CustomerOrder> {
     List<CustomerOrder> findAllByOrderByCreatedAtDesc();
     Page<CustomerOrder> findAllByOrderByCreatedAtDesc(Pageable pageable);
     List<CustomerOrder> findTop8ByOrderByCreatedAtDesc();
@@ -27,6 +28,13 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     long sumPaidRevenuePaise();
 
     long countByPaymentStatus(String paymentStatus);
+    interface FulfillmentCount {
+        String getStatus();
+        long getTotal();
+    }
+
+    @Query("select o.fulfillmentStatus as status, count(o) as total from CustomerOrder o group by o.fulfillmentStatus")
+    List<FulfillmentCount> countFulfillmentStages();
     long countByAcceptanceStatus(String acceptanceStatus);
     List<CustomerOrder> findByAssignedBrandPartnerIdOrderByCreatedAtDesc(Long brandPartnerId);
     List<CustomerOrder> findByAssignedDeliveryPartnerIdOrderByCreatedAtDesc(Long deliveryPartnerId);
