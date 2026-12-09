@@ -3,6 +3,7 @@ package com.lucabrasi.backend.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucabrasi.backend.config.AppProperties;
+import com.lucabrasi.backend.payment.PaymentGateway;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -18,7 +19,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Service;
 
 @Service
-public class RazorpayGatewayService {
+public class RazorpayGatewayService implements PaymentGateway {
 
     private final AppProperties.Razorpay config;
     private final ObjectMapper objectMapper;
@@ -139,5 +140,4 @@ public class RazorpayGatewayService {
         return "Basic " + Base64.getEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
-    public record ProviderOrder(String orderId, long amountPaise, String currency) {}
 }

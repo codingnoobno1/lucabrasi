@@ -12,6 +12,7 @@ import com.lucabrasi.backend.domain.StoreSettings;
 import com.lucabrasi.backend.repository.CustomerOrderRepository;
 import com.lucabrasi.backend.repository.PaymentEventRepository;
 import com.lucabrasi.backend.repository.ProductRepository;
+import com.lucabrasi.backend.payment.PaymentGateway;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
@@ -40,7 +41,7 @@ public class OrderService {
     private final PaymentEventRepository paymentEventRepository;
     private final CouponService couponService;
     private final StoreSettingsService settingsService;
-    private final RazorpayGatewayService razorpayGatewayService;
+    private final PaymentGateway razorpayGatewayService;
     private final ObjectMapper objectMapper;
 
     public OrderService(
@@ -49,7 +50,7 @@ public class OrderService {
             PaymentEventRepository paymentEventRepository,
             CouponService couponService,
             StoreSettingsService settingsService,
-            RazorpayGatewayService razorpayGatewayService,
+            PaymentGateway razorpayGatewayService,
             ObjectMapper objectMapper) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
@@ -147,7 +148,7 @@ public class OrderService {
         boolean paymentConfigured = razorpayGatewayService.isConfigured();
         String razorpayOrderId = null;
         if (paymentConfigured) {
-            RazorpayGatewayService.ProviderOrder providerOrder = razorpayGatewayService.createOrder(
+            PaymentGateway.ProviderOrder providerOrder = razorpayGatewayService.createOrder(
                     order.getTotalPaise(),
                     order.getOrderCode(),
                     Map.of("order_code", order.getOrderCode(), "city", order.getCity())

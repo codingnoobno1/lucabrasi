@@ -2,7 +2,7 @@ name: Backend CI, Security Scan & Production Rollout
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/scalable-backend]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -62,6 +62,13 @@ jobs:
 
       - name: Terraform format check & static validation
         working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+
+      - name: Validate optional managed PostgreSQL module
+        working-directory: infra/modules/managed-postgres
         run: |
           terraform fmt -check -recursive
           terraform init -backend=false
@@ -153,7 +160,7 @@ jobs:
 
   deploy-production:
     needs: [build-and-publish]
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && vars.AZURE_VM_NAME != '' && vars.AZURE_RESOURCE_GROUP != ''
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.AZURE_VM_NAME != '' && vars.AZURE_RESOURCE_GROUP != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Configure required reviewers on the 'production' GitHub Environment for manual approval gating

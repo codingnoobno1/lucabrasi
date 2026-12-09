@@ -11,7 +11,7 @@ import com.lucabrasi.backend.service.CouponService;
 import com.lucabrasi.backend.service.EnquiryService;
 import com.lucabrasi.backend.service.OrderService;
 import com.lucabrasi.backend.service.PartnerOperationsService;
-import com.lucabrasi.backend.service.RazorpayGatewayService;
+import com.lucabrasi.backend.payment.PaymentGateway;
 import com.lucabrasi.backend.service.ReviewService;
 import com.lucabrasi.backend.service.StoreSettingsService;
 import jakarta.validation.Valid;
@@ -32,7 +32,7 @@ public class StorefrontApiController {
     private final ReviewService reviewService;
     private final EnquiryService enquiryService;
     private final PartnerOperationsService partnerOpsService;
-    private final RazorpayGatewayService razorpayGatewayService;
+    private final PaymentGateway razorpayGatewayService;
 
     public StorefrontApiController(
             StoreSettingsService settingsService,
@@ -42,7 +42,7 @@ public class StorefrontApiController {
             ReviewService reviewService,
             EnquiryService enquiryService,
             PartnerOperationsService partnerOpsService,
-            RazorpayGatewayService razorpayGatewayService) {
+            PaymentGateway razorpayGatewayService) {
         this.settingsService = settingsService;
         this.catalogService = catalogService;
         this.couponService = couponService;
