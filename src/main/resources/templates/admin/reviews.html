@@ -43,6 +43,12 @@
                     </tbody>
                 </table>
             </div>
+            <p th:if="${reviewsPage.totalElements == 0}">No customer reviews yet.</p>
+            <nav class="inline-form" aria-label="Review pages" th:if="${reviewsPage.totalPages > 1}">
+                <a class="btn btn-sm" th:if="${reviewsPage.hasPrevious()}" th:href="@{/admin/reviews(page=${reviewsPage.number - 1})}">Previous</a>
+                <span th:text="'Page ' + ${reviewsPage.number + 1} + ' of ' + ${reviewsPage.totalPages}"></span>
+                <a class="btn btn-sm" th:if="${reviewsPage.hasNext()}" th:href="@{/admin/reviews(page=${reviewsPage.number + 1})}">Next</a>
+            </nav>
         </section>
     </main>
 </div>

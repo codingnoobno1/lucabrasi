@@ -77,7 +77,16 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/admin/login", "/admin/admin.css", "/admin/luca-brasi-monogram.svg", "/seed-media/**", "/favicon.ico", "/error").permitAll()
-                .requestMatchers("/admin/**").hasAnyRole("ADMIN", "CATALOG_EDITOR", "OPERATIONS")
+                .requestMatchers("/admin/settings", "/admin/settings/**").hasRole("ADMIN")
+                .requestMatchers("/admin/products", "/admin/products/**", "/admin/pricing", "/admin/pricing/**")
+                    .hasAnyRole("ADMIN", "CATALOG_EDITOR")
+                .requestMatchers("/admin/orders", "/admin/orders/**", "/admin/brand-partners", "/admin/brand-partners/**",
+                    "/admin/delivery-partners", "/admin/delivery-partners/**", "/admin/collabs", "/admin/collabs/**",
+                    "/admin/refunds", "/admin/refunds/**", "/admin/coupons", "/admin/coupons/**",
+                    "/admin/enquiries", "/admin/enquiries/**", "/admin/reviews", "/admin/reviews/**")
+                    .hasAnyRole("ADMIN", "OPERATIONS")
+                .requestMatchers("/admin", "/admin/").hasAnyRole("ADMIN", "CATALOG_EDITOR", "OPERATIONS")
+                .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/brand-partner/**").hasAnyRole("BRAND_PARTNER", "ADMIN")
                 .requestMatchers("/delivery-partner/**").hasAnyRole("DELIVERY_PARTNER", "ADMIN")
                 .anyRequest().authenticated()

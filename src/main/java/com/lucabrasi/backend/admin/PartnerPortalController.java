@@ -58,7 +58,7 @@ public class PartnerPortalController {
         model.addAttribute("orders", orders);
         model.addAttribute("myCollabs", profile != null
                 ? partnerOpsService.listCollabRequestsByEmail(profile.getEmail())
-                : partnerOpsService.listCollabRequests());
+                : (admin ? partnerOpsService.listCollabRequests() : List.of()));
         model.addAttribute("activePolicies", partnerOpsService.listActiveRefundPolicies());
         return "portal/brand-partner";
     }

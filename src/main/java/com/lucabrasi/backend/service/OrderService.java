@@ -2,6 +2,7 @@ package com.lucabrasi.backend.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.lucabrasi.backend.api.dto.StorefrontDtos;
 import com.lucabrasi.backend.domain.CustomerOrder;
 import com.lucabrasi.backend.domain.OrderItem;
@@ -11,6 +12,9 @@ import com.lucabrasi.backend.domain.StoreSettings;
 import com.lucabrasi.backend.repository.CustomerOrderRepository;
 import com.lucabrasi.backend.repository.PaymentEventRepository;
 import com.lucabrasi.backend.repository.ProductRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
@@ -18,9 +22,14 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 @Service
 public class OrderService {
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private static final List<String> FULFILLMENT_STEPS = List.of(
             "CONFIRMED", "QUALITY_CHECKED", "PACKED", "SHIPPED", "IN_TRANSIT", "DELIVERED"
@@ -181,6 +190,17 @@ public class OrderService {
                     "Payment signature or capture verification failed.");
         }
 
+        long verifiedAmountPaise = order.getTotalPaise();
+        order = orderRepository.findByRazorpayOrderIdForUpdate(req.razorpayOrderId())
+                .orElseThrow(() -> new IllegalArgumentException("Order not found for Razorpay order ID."));
+        entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
+        if (order.getTotalPaise() != verifiedAmountPaise) {
+            throw new IllegalStateException("Order amount changed during payment verification.");
+        }
+        if ("REFUNDED".equals(order.getPaymentStatus())) {
+            return new StorefrontDtos.VerifyPaymentResponse(false, order.getOrderCode(), "REFUNDED",
+                    "This order has already been refunded.");
+        }
         if (!"PAID".equals(order.getPaymentStatus())) {
             order.setPaymentStatus("PAID");
             order.setRazorpayPaymentId(req.razorpayPaymentId());
@@ -206,6 +226,15 @@ public class OrderService {
                     ? eventIdHeader
                     : eventType + ":" + rzpOrderId + ":" + rzpPaymentId;
 
+            if ("payment.captured".equalsIgnoreCase(eventType)
+                    && (rzpOrderId.isBlank() || rzpPaymentId.isBlank()
+                        || !paymentEntity.path("amount").isIntegralNumber()
+                        || !paymentEntity.path("amount").canConvertToLong()
+                        || paymentEntity.path("amount").asLong() <= 0
+                        || paymentEntity.path("currency").asText("").isBlank())) {
+                return false;
+            }
+
             if (paymentEventRepository.existsByProviderEventId(eventId)) {
                 return true; // Idempotent replay
             }
@@ -221,11 +250,11 @@ public class OrderService {
             if ("payment.captured".equalsIgnoreCase(eventType) && !rzpOrderId.isBlank()) {
                 long paidAmountPaise = paymentEntity.path("amount").asLong(-1L);
                 String paidCurrency = paymentEntity.path("currency").asText("");
-                orderRepository.findByRazorpayOrderId(rzpOrderId).ifPresent(order -> {
-                    boolean amountMatches = paidAmountPaise < 0 || paidAmountPaise == order.getTotalPaise();
-                    boolean currencyMatches = paidCurrency.isBlank()
-                            || paidCurrency.equalsIgnoreCase(order.getCurrency() == null ? "INR" : order.getCurrency());
-                    if (amountMatches && currencyMatches && !"PAID".equals(order.getPaymentStatus())) {
+                orderRepository.findByRazorpayOrderIdForUpdate(rzpOrderId).ifPresent(order -> {
+                    boolean amountMatches = paidAmountPaise == order.getTotalPaise();
+                    boolean currencyMatches = paidCurrency.equalsIgnoreCase(order.getCurrency() == null ? "INR" : order.getCurrency());
+                    if (amountMatches && currencyMatches
+                            && ("PENDING".equals(order.getPaymentStatus()) || "FAILED".equals(order.getPaymentStatus()))) {
                         order.setPaymentStatus("PAID");
                         order.setRazorpayPaymentId(rzpPaymentId);
                         orderRepository.save(order);
@@ -233,7 +262,7 @@ public class OrderService {
                     }
                 });
             } else if ("payment.failed".equalsIgnoreCase(eventType) && !rzpOrderId.isBlank()) {
-                orderRepository.findByRazorpayOrderId(rzpOrderId).ifPresent(order -> {
+                orderRepository.findByRazorpayOrderIdForUpdate(rzpOrderId).ifPresent(order -> {
                     // Never downgrade an already PAID order
                     if ("PENDING".equals(order.getPaymentStatus())) {
                         order.setPaymentStatus("FAILED");
@@ -242,7 +271,7 @@ public class OrderService {
                 });
             }
             return true;
-        } catch (Exception ex) {
+        } catch (JsonProcessingException ex) {
             return false;
         }
     }
@@ -253,9 +282,15 @@ public class OrderService {
                 .orElseThrow(() -> new IllegalArgumentException("No order found with code: " + orderCode));
 
         String cleanContact = contact == null ? "" : contact.trim().toLowerCase(Locale.ROOT);
-        boolean contactMatches = cleanContact.isBlank()
-                || order.getCustomerEmail().equalsIgnoreCase(cleanContact)
-                || digitsOnly(order.getCustomerPhone()).endsWith(digitsOnly(cleanContact));
+        String phoneDigits = digitsOnly(cleanContact);
+        String storedPhoneDigits = digitsOnly(order.getCustomerPhone());
+        boolean validPhone = cleanContact.matches("[+0-9 ()-]+")
+                && phoneDigits.length() >= 10 && storedPhoneDigits.length() >= 10
+                && (storedPhoneDigits.equals(phoneDigits)
+                    || (phoneDigits.length() == 10 && storedPhoneDigits.endsWith(phoneDigits))
+                    || (storedPhoneDigits.length() == 10 && phoneDigits.endsWith(storedPhoneDigits)));
+        boolean contactMatches = !cleanContact.isBlank()
+                && (order.getCustomerEmail().equalsIgnoreCase(cleanContact) || validPhone);
         if (!contactMatches) {
             throw new IllegalArgumentException("Contact details do not match this order.");
         }
@@ -289,6 +324,11 @@ public class OrderService {
     @Transactional(readOnly = true)
     public List<CustomerOrder> listAllOrders() {
         return orderRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CustomerOrder> listOrdersPage(int page) {
+        return orderRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(Math.max(0, page), 25));
     }
 
     @Transactional(readOnly = true)

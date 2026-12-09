@@ -33,10 +33,12 @@ public class AdminOrderController {
     }
 
     @GetMapping
-    public String listOrders(Model model) {
+    public String listOrders(@RequestParam(defaultValue = "0") int page, Model model) {
         model.addAttribute("activePage", "orders");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
-        model.addAttribute("orders", orderService.listAllOrders());
+        var ordersPage = orderService.listOrdersPage(page);
+        model.addAttribute("ordersPage", ordersPage);
+        model.addAttribute("orders", ordersPage.getContent());
         return "admin/orders";
     }
 

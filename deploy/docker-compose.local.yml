@@ -10,5 +10,26 @@ services:
     volumes:
       - pgdata_local:/var/lib/postgresql/data
 
+  # Optional development-only payment database. The application does not yet
+  # write to this database; see docs/PAYMENT_DATABASE_SEPARATION.md.
+  payment-postgres:
+    profiles: ["payments"]
+    image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_DB: lucabrasi_payments
+      POSTGRES_USER: lucabrasi_payments
+      POSTGRES_PASSWORD: lucabrasi_payments_dev_password
+    volumes:
+      - payments_pgdata_local:/var/lib/postgresql/data
+      - ../src/main/resources/db/payment-migration/V1__payment_store.sql:/docker-entrypoint-initdb.d/001-payment-store.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lucabrasi_payments -d lucabrasi_payments"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   pgdata_local:
+  payments_pgdata_local:

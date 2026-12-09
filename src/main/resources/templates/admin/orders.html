@@ -14,7 +14,7 @@
         <div class="topbar">
             <div>
                 <span class="kicker">Order Acceptance · Partner Dispatch · Yamuna Nagar HQ</span>
-                <h1>Customer Orders (<span th:text="${#lists.size(orders)}"></span>)</h1>
+                <h1>Customer Orders (<span th:text="${ordersPage.totalElements}"></span>)</h1>
             </div>
         </div>
 
@@ -55,7 +55,12 @@
                     </tbody>
                 </table>
             </div>
-            <p th:if="${#lists.isEmpty(orders)}" style="color:var(--text-muted)">No orders placed yet.</p>
+            <p th:if="${ordersPage.totalElements == 0}" style="color:var(--text-muted)">No orders placed yet.</p>
+            <nav class="inline-form" aria-label="Order pages" th:if="${ordersPage.totalPages > 1}">
+                <a class="btn btn-sm" th:if="${ordersPage.hasPrevious()}" th:href="@{/admin/orders(page=${ordersPage.number - 1})}">Previous</a>
+                <span th:text="'Page ' + ${ordersPage.number + 1} + ' of ' + ${ordersPage.totalPages}"></span>
+                <a class="btn btn-sm" th:if="${ordersPage.hasNext()}" th:href="@{/admin/orders(page=${ordersPage.number + 1})}">Next</a>
+            </nav>
         </section>
     </main>
 </div>

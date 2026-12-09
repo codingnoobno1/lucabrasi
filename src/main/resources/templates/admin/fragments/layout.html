@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="en">
 <body>
 <aside th:fragment="sidebar(activePage, storefrontUrl)" class="sidebar">
     <div class="brand">
@@ -12,22 +12,22 @@
 
     <nav class="nav" aria-label="Admin navigation">
         <a th:href="@{/admin}" th:classappend="${activePage == 'dashboard'} ? 'active'">Overview</a>
-        <a th:href="@{/admin/orders}" th:classappend="${activePage == 'orders'} ? 'active'">Orders &amp; Accept</a>
-        <a th:href="@{/admin/brand-partners}" th:classappend="${activePage == 'brand-partners'} ? 'active'">Brand Partners</a>
-        <a th:href="@{/admin/delivery-partners}" th:classappend="${activePage == 'delivery-partners'} ? 'active'">Delivery Partners</a>
-        <a th:href="@{/admin/collabs}" th:classappend="${activePage == 'collabs'} ? 'active'">Collab Requests</a>
-        <a th:href="@{/admin/refunds}" th:classappend="${activePage == 'refunds'} ? 'active'">Refunds &amp; Policies</a>
-        <a th:href="@{/admin/products}" th:classappend="${activePage == 'products'} ? 'active'">Products &amp; Media</a>
-        <a th:href="@{/admin/pricing}" th:classappend="${activePage == 'pricing'} ? 'active'">Pricing &amp; Offers</a>
-        <a th:href="@{/admin/coupons}" th:classappend="${activePage == 'coupons'} ? 'active'">20 Dealer Coupons</a>
-        <a th:href="@{/admin/enquiries}" th:classappend="${activePage == 'enquiries'} ? 'active'">Partner Enquiries</a>
-        <a th:href="@{/admin/reviews}" th:classappend="${activePage == 'reviews'} ? 'active'">Customer Reviews</a>
-        <a th:href="@{/admin/settings}" th:classappend="${activePage == 'settings'} ? 'active'">Store Settings</a>
+        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/orders}" th:classappend="${activePage == 'orders'} ? 'active'">Orders &amp; Accept</a>
+        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/brand-partners}" th:classappend="${activePage == 'brand-partners'} ? 'active'">Brand Partners</a>
+        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/delivery-partners}" th:classappend="${activePage == 'delivery-partners'} ? 'active'">Delivery Partners</a>
+        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/collabs}" th:classappend="${activePage == 'collabs'} ? 'active'">Collab Requests</a>
+        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/refunds}" th:classappend="${activePage == 'refunds'} ? 'active'">Refunds &amp; Policies</a>
+        <a sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')" th:href="@{/admin/products}" th:classappend="${activePage == 'products'} ? 'active'">Products &amp; Media</a>
+        <a sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')" th:href="@{/admin/pricing}" th:classappend="${activePage == 'pricing'} ? 'active'">Pricing &amp; Offers</a>
+        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/coupons}" th:classappend="${activePage == 'coupons'} ? 'active'">20 Dealer Coupons</a>
+        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/enquiries}" th:classappend="${activePage == 'enquiries'} ? 'active'">Partner Enquiries</a>
+        <a sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" th:href="@{/admin/reviews}" th:classappend="${activePage == 'reviews'} ? 'active'">Customer Reviews</a>
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/settings}" th:classappend="${activePage == 'settings'} ? 'active'">Store Settings</a>
     </nav>
 
     <div class="sidebar-foot">
-        <a class="btn btn-sm" th:href="@{/brand-partner}">Brand Partner Portal ↗</a>
-        <a class="btn btn-sm" th:href="@{/delivery-partner}">Delivery Rider Portal ↗</a>
+        <a sec:authorize="hasRole('ADMIN')" class="btn btn-sm" th:href="@{/brand-partner}">Brand Partner Portal ↗</a>
+        <a sec:authorize="hasRole('ADMIN')" class="btn btn-sm" th:href="@{/delivery-partner}">Delivery Rider Portal ↗</a>
         <a class="btn btn-sm" th:href="${storefrontUrl}" target="_blank" rel="noopener">Open Storefront ↗</a>
         <form th:action="@{/admin/logout}" method="post">
             <button type="submit" class="btn btn-danger btn-sm" style="width:100%">Sign Out</button>

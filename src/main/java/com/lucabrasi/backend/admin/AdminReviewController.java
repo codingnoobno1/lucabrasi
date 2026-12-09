@@ -20,10 +20,12 @@ public class AdminReviewController {
     }
 
     @GetMapping
-    public String listReviews(Model model) {
+    public String listReviews(@RequestParam(defaultValue = "0") int page, Model model) {
         model.addAttribute("activePage", "reviews");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
-        model.addAttribute("reviews", reviewService.listAllForAdmin());
+        var reviewsPage = reviewService.listPageForAdmin(page);
+        model.addAttribute("reviewsPage", reviewsPage);
+        model.addAttribute("reviews", reviewsPage.getContent());
         return "admin/reviews";
     }
 

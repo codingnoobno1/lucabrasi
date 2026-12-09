@@ -47,6 +47,12 @@ class LucaBrasiBackendIntegrationTest {
     @Autowired
     private RefundRequestRepository refundRequestRepository;
 
+    @Autowired
+    private com.lucabrasi.backend.repository.ProductRepository productRepository;
+
+    @Autowired
+    private com.lucabrasi.backend.repository.ProductReviewRepository productReviewRepository;
+
     @Test
     void storefrontCatalogCategoriesAndSeedMediaWork() throws Exception {
         mockMvc.perform(get("/api/v1/health"))
@@ -138,9 +144,22 @@ class LucaBrasiBackendIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orderCode").value(orderCode))
                 .andExpect(jsonPath("$.milestones", hasSize(6)));
+        mockMvc.perform(get("/api/v1/orders/track").param("orderCode", orderCode))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/orders/track").param("orderCode", orderCode).param("contact", "---"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/orders/track").param("orderCode", orderCode).param("contact", "aarav@example.com"))
+                .andExpect(status().isOk());
 
         // 5. Webhook signature check
-        String webhookPayload = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_test_1\",\"order_id\":\"order_missing\"}}}}";
+        String incompleteWebhook = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_test_1\",\"order_id\":\"order_missing\"}}}}";
+        String incompleteSig = RazorpayGatewayService.hmacSha256Hex(incompleteWebhook, "test_webhook_secret");
+        mockMvc.perform(post("/api/v1/payments/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", incompleteSig)
+                        .content(incompleteWebhook))
+                .andExpect(status().isUnauthorized());
+        String webhookPayload = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_test_1\",\"order_id\":\"order_missing\",\"amount\":100,\"currency\":\"INR\"}}}}";
         String sig = RazorpayGatewayService.hmacSha256Hex(webhookPayload, "test_webhook_secret");
         mockMvc.perform(post("/api/v1/payments/webhook")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -149,6 +168,31 @@ class LucaBrasiBackendIntegrationTest {
                         .content(webhookPayload))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted").value(true));
+
+        var order = orderRepository.findByOrderCodeIgnoreCase(orderCode).orElseThrow();
+        order.setRazorpayOrderId("order_capture_test");
+        orderRepository.saveAndFlush(order);
+        String captured = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_capture_test\",\"order_id\":\"order_capture_test\",\"amount\":829800,\"currency\":\"INR\"}}}}";
+        String capturedSig = RazorpayGatewayService.hmacSha256Hex(captured, "test_webhook_secret");
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(post("/api/v1/payments/webhook")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .header("X-Razorpay-Signature", capturedSig)
+                            .header("X-Razorpay-Event-Id", "evt_capture_test")
+                            .content(captured))
+                    .andExpect(status().isOk());
+        }
+        assertEquals("PAID", orderRepository.findByOrderCodeIgnoreCase(orderCode).orElseThrow().getPaymentStatus());
+        order = orderRepository.findByOrderCodeIgnoreCase(orderCode).orElseThrow();
+        order.setPaymentStatus("REFUNDED");
+        orderRepository.saveAndFlush(order);
+        mockMvc.perform(post("/api/v1/payments/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", capturedSig)
+                        .header("X-Razorpay-Event-Id", "evt_capture_delayed")
+                        .content(captured))
+                .andExpect(status().isOk());
+        assertEquals("REFUNDED", orderRepository.findByOrderCodeIgnoreCase(orderCode).orElseThrow().getPaymentStatus());
     }
 
     @Test
@@ -432,6 +476,71 @@ class LucaBrasiBackendIntegrationTest {
         mockMvc.perform(get("/admin")).andExpect(status().isForbidden());
         mockMvc.perform(get("/delivery-partner")).andExpect(status().isOk());
         mockMvc.perform(get("/brand-partner")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    @WithMockUser(username = "missing-profile@example.test", roles = "BRAND_PARTNER")
+    void brandPartnerWithoutProfileCannotSeeOtherCollaborationRequests() throws Exception {
+        var request = new com.lucabrasi.backend.domain.CollabRequest();
+        request.setRequestCode("T-" + java.util.UUID.randomUUID());
+        request.setRequesterName("Test requester");
+        request.setBrandOrHandle("Test brand");
+        request.setEmail("other@example.test");
+        request.setProposalSummary("Private proposal");
+        collabRequestRepository.saveAndFlush(request);
+
+        mockMvc.perform(get("/brand-partner"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("myCollabs", empty()))
+                .andExpect(content().string(not(containsString("Private proposal"))));
+    }
+
+    @Test
+    @WithMockUser(roles = "CATALOG_EDITOR")
+    void catalogEditorCannotAccessOperationalOrSettingsRoutes() throws Exception {
+        mockMvc.perform(get("/admin/products")).andExpect(status().isOk());
+        mockMvc.perform(get("/admin"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Recent Orders"))));
+        mockMvc.perform(get("/admin/orders")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/settings")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "OPERATIONS")
+    void operationsCannotAccessCatalogOrSettingsRoutes() throws Exception {
+        mockMvc.perform(get("/admin/orders")).andExpect(status().isOk());
+        mockMvc.perform(get("/admin"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Manage Daily Offers"))));
+        mockMvc.perform(get("/admin/products")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/settings")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    @WithMockUser(roles = "ADMIN")
+    void reviewListUsesBoundedPages() throws Exception {
+        var product = productRepository.findBySlugIgnoreCase("bravura-oxford-oxblood").orElseThrow();
+        for (int i = 0; i < 26; i++) {
+            var review = new com.lucabrasi.backend.domain.ProductReview();
+            review.setProduct(product);
+            review.setReviewerName("Test reviewer");
+            review.setRating(5);
+            review.setComment("Pagination test");
+            productReviewRepository.save(review);
+        }
+        productReviewRepository.flush();
+
+        mockMvc.perform(get("/admin/reviews"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("reviews", hasSize(25)))
+                .andExpect(content().string(containsString("Next")));
+        mockMvc.perform(get("/admin/reviews").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("reviews", not(empty())))
+                .andExpect(content().string(containsString("Previous")));
     }
 
     @Test

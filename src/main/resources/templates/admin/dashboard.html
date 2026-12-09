@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="en">
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -19,29 +19,29 @@
             <div class="inline-form">
                 <span class="badge" th:classappend="${razorpayConfigured} ? 'badge-ok' : 'badge-warn'"
                       th:text="${razorpayConfigured} ? 'Razorpay: Live Keys Active' : 'Razorpay: Keys Pending'"></span>
-                <a class="btn btn-primary" th:href="@{/admin/pricing}">Manage Daily Offers</a>
+                <a sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')" class="btn btn-primary" th:href="@{/admin/pricing}">Manage Daily Offers</a>
             </div>
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
 
         <section class="kpi-grid">
-            <div class="kpi gold">
+            <div class="kpi gold" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
                 <span>Paid Revenue</span>
                 <strong th:text="'₹' + ${#numbers.formatInteger(revenueRupees, 1, 'COMMA')}">₹0</strong>
                 <small th:text="${paidOrders} + ' paid of ' + ${totalOrders} + ' total orders'"></small>
             </div>
-            <div class="kpi">
+            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
                 <span>Pending Order Acceptance</span>
                 <strong th:text="${pendingAcceptanceOrders}">0</strong>
                 <small><a th:href="@{/admin/orders}" style="color:var(--gold-400)">Review &amp; accept orders →</a></small>
             </div>
-            <div class="kpi">
+            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
                 <span>Brand &amp; Delivery Partners</span>
                 <strong th:text="${activeBrandPartners} + ' / ' + ${activeDeliveryPartners}">0 / 0</strong>
                 <small>Approved brand · active riders</small>
             </div>
-            <div class="kpi">
+            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
                 <span>Collab &amp; Refund Queue</span>
                 <strong th:text="${pendingCollabs} + ' / ' + ${pendingRefunds}">0 / 0</strong>
                 <small><a th:href="@{/admin/collabs}" style="color:var(--gold-400)">Collabs</a> · <a th:href="@{/admin/refunds}" style="color:var(--gold-400)">Refunds</a></small>
@@ -51,12 +51,12 @@
                 <strong th:text="${totalProducts}">5</strong>
                 <small>Azure Blob media store ready</small>
             </div>
-            <div class="kpi">
+            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
                 <span>Active Dealer Coupons</span>
                 <strong th:text="${activeCoupons} + ' / ' + ${totalCoupons}">0 / 20</strong>
                 <small>Activate as dealers join</small>
             </div>
-            <div class="kpi">
+            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
                 <span>New Partner Enquiries</span>
                 <strong th:text="${newEnquiries}">0</strong>
                 <small th:text="${pendingReviews} + ' reviews awaiting review'"></small>
@@ -64,7 +64,7 @@
         </section>
 
         <div class="grid-2">
-            <section class="card">
+            <section class="card" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
                 <div class="card-head">
                     <h2>Recent Orders</h2>
                     <a class="btn btn-sm" th:href="@{/admin/orders}">View All</a>
@@ -88,7 +88,7 @@
                 <p th:if="${#lists.isEmpty(recentOrders)}" style="color:var(--text-muted)">No customer orders recorded yet. Orders submitted via Next.js checkout appear here immediately.</p>
             </section>
 
-            <section class="card">
+            <section class="card" sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')">
                 <div class="card-head">
                     <h2>Low Stock Watch (&le; 15 units)</h2>
                     <a class="btn btn-sm" th:href="@{/admin/products}">Manage Stock</a>

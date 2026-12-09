@@ -8,6 +8,8 @@ import com.lucabrasi.backend.repository.ProductReviewRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 @Service
 public class ReviewService {
@@ -28,6 +30,11 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public List<ProductReview> listAllForAdmin() {
         return reviewRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductReview> listPageForAdmin(int page) {
+        return reviewRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(Math.max(0, page), 25));
     }
 
     @Transactional
