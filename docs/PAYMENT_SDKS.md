@@ -15,6 +15,8 @@ Official references: [Razorpay Java SDK](https://github.com/razorpay/razorpay-ja
 
 Keep credentials on the backend, in the existing protected Azure environment file or secret store. Never use `NEXT_PUBLIC_` variables for either merchant secret. Credentials are not returned by the provider discovery endpoint.
 
+For local Windows development, put credentials in the checkout's ignored `.env` file. Run `powershell -NoProfile -File tools/run-local.ps1 -CheckConfig` to check presence and mode without displaying values, or run it without `-CheckConfig` to start Spring Boot with that environment. A local `.env` does not change Azure's runtime configuration. Start the local PostgreSQL database first when running the application.
+
 ```dotenv
 # Start with Razorpay test-mode keys.
 RAZORPAY_KEY_ID=rzp_test_...
