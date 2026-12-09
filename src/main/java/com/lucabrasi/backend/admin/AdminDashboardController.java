@@ -89,6 +89,7 @@ public class AdminDashboardController {
         model.addAttribute("recentOrders", orderRepository.findTop8ByOrderByCreatedAtDesc());
         model.addAttribute("lowStockProducts", productRepository.findByStockQuantityLessThanEqualOrderByStockQuantityAsc(15));
         model.addAttribute("razorpayConfigured", properties.getRazorpay().isConfigured());
+        model.addAttribute("paymentConfigured", properties.getRazorpay().isConfigured() || properties.getPaytm().isConfigured());
         return "admin/dashboard";
     }
 

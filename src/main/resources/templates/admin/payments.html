@@ -59,7 +59,7 @@
                   <th>Order</th>
                   <th>Customer</th>
                   <th>Amount</th>
-                  <th>Method</th>
+                  <th>Provider / Method</th>
                   <th>Status</th>
                   <th>Provider reference</th>
                   <th>Action</th>
@@ -70,7 +70,11 @@
                   <td th:text="${o.orderCode}"></td>
                   <td th:text="${o.customerName}"></td>
                   <td th:text="'₹' + ${o.totalRupees}"></td>
-                  <td th:text="${o.paymentMethod}"></td>
+                  <td>
+                    <strong th:text="${o.paymentProvider}"></strong><br /><span
+                      th:text="${o.paymentMethod}"
+                    ></span>
+                  </td>
                   <td>
                     <span
                       class="badge"
@@ -80,7 +84,7 @@
                   </td>
                   <td>
                     <code
-                      th:text="${o.razorpayPaymentId ?: 'No payment reference'}"
+                      th:text="${o.providerPaymentId ?: 'No payment reference'}"
                     ></code>
                   </td>
                   <td>

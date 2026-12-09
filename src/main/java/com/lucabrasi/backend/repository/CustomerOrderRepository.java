@@ -19,6 +19,11 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     Optional<CustomerOrder> findByOrderCodeIgnoreCase(String orderCode);
     Optional<CustomerOrder> findByIdempotencyKey(String idempotencyKey);
     Optional<CustomerOrder> findByRazorpayOrderId(String razorpayOrderId);
+    Optional<CustomerOrder> findByPaymentProviderAndProviderOrderId(String paymentProvider, String providerOrderId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from CustomerOrder o where o.id = :id")
+    Optional<CustomerOrder> findForPaymentUpdate(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from CustomerOrder o where o.razorpayOrderId = :providerOrderId")

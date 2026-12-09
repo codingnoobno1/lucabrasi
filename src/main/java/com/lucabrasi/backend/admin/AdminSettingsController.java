@@ -53,6 +53,8 @@ public class AdminSettingsController {
         model.addAttribute("azureVideosContainer", properties.getMedia().getAzure().getContainerVideos());
         model.addAttribute("adminTotpEnabled", properties.getAdmin().getTotpSecret() != null && !properties.getAdmin().getTotpSecret().isBlank());
         model.addAttribute("razorpayConfigured", properties.getRazorpay().isConfigured());
+        model.addAttribute("paytmConfigured", properties.getPaytm().isConfigured());
+        model.addAttribute("paytmEnvironment", properties.getPaytm().getEnvironment().name());
         return "admin/settings";
     }
 
