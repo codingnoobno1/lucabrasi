@@ -21,10 +21,23 @@
         <java.version>21</java.version>
         <kotlin.version>2.0.21</kotlin.version>
         <azure.sdk.bom.version>1.2.31</azure.sdk.bom.version>
+        <razorpay.sdk.version>1.4.10</razorpay.sdk.version>
+        <paytm.checksum.version>2.1.1</paytm.checksum.version>
+        <commons-text.version>1.14.0</commons-text.version>
+        <commons-lang3.version>3.22.0</commons-lang3.version>
+        <payment.json.version>20260814</payment.json.version>
+        <payment.okhttp.version>4.12.0</payment.okhttp.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp-bom</artifactId>
+                <version>${payment.okhttp.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>com.azure</groupId>
                 <artifactId>azure-sdk-bom</artifactId>
@@ -36,6 +49,29 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>org.json</groupId>
+            <artifactId>json</artifactId>
+            <version>${payment.json.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.razorpay</groupId>
+            <artifactId>razorpay-java</artifactId>
+            <version>${razorpay.sdk.version}</version>
+            <exclusions>
+                <exclusion><groupId>org.apache.commons</groupId><artifactId>commons-text</artifactId></exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-text</artifactId>
+            <version>${commons-text.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.paytm</groupId>
+            <artifactId>paytmpayments-checksum</artifactId>
+            <version>${paytm.checksum.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

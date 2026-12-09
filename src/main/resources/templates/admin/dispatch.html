@@ -1,0 +1,217 @@
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dispatch | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
+      <main class="main">
+        <div class="topbar">
+          <div>
+            <span class="kicker">Workspace / Dispatch</span>
+            <h1>Dispatch board</h1>
+            <p>Choose an order, fulfillment hub and delivery partner.</p>
+          </div>
+          <a class="btn" th:href="@{/admin/orders}">All orders →</a>
+        </div>
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <nav class="tabs" aria-label="Dispatch queues">
+          <a
+            th:href="@{/admin/dispatch}"
+            th:classappend="${status == 'PACKED'} ? 'active'"
+            >Ready to dispatch</a
+          ><a
+            th:href="@{/admin/dispatch(status='SHIPPED')}"
+            th:classappend="${status == 'SHIPPED'} ? 'active'"
+            >Shipped</a
+          ><a
+            th:href="@{/admin/dispatch(status='IN_TRANSIT')}"
+            th:classappend="${status == 'IN_TRANSIT'} ? 'active'"
+            >In transit</a
+          ><a
+            th:href="@{/admin/dispatch(status='ALL')}"
+            th:classappend="${status == 'ALL'} ? 'active'"
+            >All orders</a
+          >
+        </nav>
+        <div class="grid-2">
+          <section class="card">
+            <form class="toolbar" th:action="@{/admin/dispatch}" method="get">
+              <input type="hidden" name="status" th:value="${status}" /><label
+                class="field"
+                >Find an order<input
+                  type="search"
+                  name="q"
+                  th:value="${q}"
+                  placeholder="Order, customer or PIN" /></label
+              ><button class="btn" type="submit">Search</button>
+            </form>
+            <p
+              class="section-label"
+              th:text="${ordersPage.totalElements} + ' matching orders'"
+            ></p>
+            <div class="table-wrap" th:if="${!ordersPage.empty}">
+              <table class="mobile-records">
+                <thead>
+                  <tr>
+                    <th>Order / Customer</th>
+                    <th>PIN</th>
+                    <th>Payment</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr th:each="o : ${ordersPage.content}">
+                    <td>
+                      <strong th:text="${o.orderCode}"></strong><br /><small
+                        class="muted"
+                        th:text="${o.customerName}"
+                      ></small>
+                    </td>
+                    <td th:text="${o.pincode}"></td>
+                    <td>
+                      <span
+                        class="badge"
+                        th:classappend="${o.paymentStatus == 'PAID'} ? 'badge-ok' : 'badge-warn'"
+                        th:text="${o.paymentStatus}"
+                      ></span>
+                    </td>
+                    <td>
+                      <a
+                        class="btn btn-sm"
+                        th:href="@{/admin/dispatch(orderId=${o.id},q=${q},status=${status},page=${ordersPage.number})}"
+                        >Assign →</a
+                      >
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="empty-state" th:if="${ordersPage.empty}">
+              <strong>No orders in this queue</strong>Use All orders to review
+              another fulfillment stage.
+            </div>
+            <nav
+              class="pagination"
+              aria-label="Dispatch pages"
+              th:if="${ordersPage.totalPages > 1}"
+            >
+              <span th:text="'Page ' + ${ordersPage.number + 1}"></span>
+              <div class="inline-form">
+                <a
+                  class="btn btn-sm"
+                  th:if="${ordersPage.hasPrevious()}"
+                  th:href="@{/admin/dispatch(page=${ordersPage.number - 1},q=${q},status=${status})}"
+                  >Previous</a
+                ><a
+                  class="btn btn-sm"
+                  th:if="${ordersPage.hasNext()}"
+                  th:href="@{/admin/dispatch(page=${ordersPage.number + 1},q=${q},status=${status})}"
+                  >Next</a
+                >
+              </div>
+            </nav>
+          </section>
+          <section class="card" th:if="${selectedOrder != null}">
+            <div class="card-head">
+              <h2 th:text="${selectedOrder.orderCode}"></h2>
+              <a th:href="@{'/admin/orders/' + ${selectedOrder.id}}"
+                >Order details →</a
+              >
+            </div>
+            <p>
+              <strong th:text="${selectedOrder.customerName}"></strong
+              ><br /><span
+                class="muted"
+                th:text="${selectedOrder.city} + ' · PIN ' + ${selectedOrder.pincode}"
+              ></span>
+            </p>
+            <div
+              class="alert alert-info"
+              th:if="${selectedOrder.paymentStatus != 'PAID'}"
+            >
+              Payment has not been marked paid. Review the payment method and
+              collection arrangement before dispatch.
+            </div>
+            <p class="section-label">
+              Options below match the active partner records and stored PIN
+              coverage rules. Live availability and capacity are not tracked.
+            </p>
+            <form
+              th:action="@{'/admin/orders/' + ${selectedOrder.id} + '/assign'}"
+              method="post"
+              style="display: grid; gap: 18px"
+            >
+              <label class="field"
+                >1. Fulfillment hub<select name="brandPartnerId">
+                  <option
+                    value=""
+                    th:selected="${selectedOrder.assignedBrandPartnerId == null}"
+                  >
+                    Direct · Yamuna Nagar HQ
+                  </option>
+                  <option
+                    th:if="${selectedOrder.assignedBrandPartnerId != null and !currentBrandEligible}"
+                    th:value="${selectedOrder.assignedBrandPartnerId}"
+                    selected
+                  >
+                    Current partner · Review coverage
+                  </option>
+                  <option
+                    th:each="p : ${brandPartners}"
+                    th:value="${p.id}"
+                    th:selected="${selectedOrder.assignedBrandPartnerId == p.id}"
+                    th:text="${p.businessName} + ' · ' + ${p.city}"
+                  ></option></select
+              ></label>
+              <label class="field"
+                >2. Delivery partner<select name="deliveryPartnerId">
+                  <option
+                    value=""
+                    th:selected="${selectedOrder.assignedDeliveryPartnerId == null}"
+                  >
+                    External courier / Unassigned
+                  </option>
+                  <option
+                    th:if="${selectedOrder.assignedDeliveryPartnerId != null and !currentRiderEligible}"
+                    th:value="${selectedOrder.assignedDeliveryPartnerId}"
+                    selected
+                  >
+                    Current rider · Review coverage
+                  </option>
+                  <option
+                    th:each="p : ${deliveryPartners}"
+                    th:value="${p.id}"
+                    th:selected="${selectedOrder.assignedDeliveryPartnerId == p.id}"
+                    th:text="${p.fullName} + ' · ' + ${p.hubCity}"
+                  ></option></select
+              ></label>
+              <p class="muted" th:if="${#lists.isEmpty(deliveryPartners)}">
+                No active rider matches this PIN. Configure coverage or arrange
+                an external courier.
+              </p>
+              <button class="btn btn-primary" type="submit">
+                Save assignment
+              </button>
+            </form>
+          </section>
+          <section class="card empty-state" th:if="${selectedOrder == null}">
+            <strong>Select an order to assign</strong>Matching partner options
+            will appear here.
+          </section>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

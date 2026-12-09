@@ -1,45 +1,74 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Admin Sign In | Luca Brasi International</title>
-    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
-</head>
-<body>
-<div class="login-shell">
-    <div class="login-card">
-        <div class="brand" style="padding:0">
-            <img th:src="@{/admin/luca-brasi-monogram.svg}" alt="Luca Brasi"/>
-            <div>
-                <strong>Luca Brasi International</strong>
-                <small>Native Spring Operations Console</small>
-            </div>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="login-shell">
+      <div class="login-card">
+        <div class="brand">
+          <img th:src="@{/admin/luca-brasi-monogram.svg}" alt="Luca Brasi" />
+          <div>
+            <strong>Luca Brasi International</strong>
+            <small>Operations workspace</small>
+          </div>
         </div>
-        <h1>Operations &amp; Partner Sign In</h1>
-        <p>Sign in as Main Admin (<code>/admin</code>), Authorised Brand Partner (<code>/brand-partner</code>), or Delivery Partner (<code>/delivery-partner</code>).</p>
+        <h1>Welcome back</h1>
+        <p>Sign in to manage your store, partner orders or deliveries.</p>
 
-        <div th:if="${param.error}" class="alert alert-err">Invalid email or password.</div>
-        <div th:if="${param.mfa}" class="alert alert-err">Invalid 6-digit authenticator code.</div>
-        <div th:if="${param.ratelimited}" class="alert alert-err">Too many sign-in attempts. Please wait 15 minutes before retrying.</div>
-        <div th:if="${param.logout}" class="alert alert-ok">You have signed out safely.</div>
+        <div th:if="${param.error}" class="alert alert-err">
+          Invalid email or password.
+        </div>
+        <div th:if="${param.mfa}" class="alert alert-err">
+          Invalid 6-digit authenticator code.
+        </div>
+        <div th:if="${param.ratelimited}" class="alert alert-err">
+          Too many sign-in attempts. Please wait 15 minutes before retrying.
+        </div>
+        <div th:if="${param.logout}" class="alert alert-ok">
+          You have signed out safely.
+        </div>
 
         <form th:action="@{/admin/login}" method="post">
-            <label class="field">
-                Admin Email
-                <input type="email" name="username" required autofocus placeholder="admin@lucabrasiinternational.com"/>
-            </label>
-            <label class="field">
-                Password
-                <input type="password" name="password" required placeholder="••••••••••••"/>
-            </label>
-            <label class="field">
-                Authenticator OTP (required when TOTP MFA is enabled)
-                <input type="text" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code (optional unless MFA active)"/>
-            </label>
-            <button type="submit" class="btn btn-primary">Sign In to Console</button>
+          <label class="field">
+            Email address
+            <input
+              type="email"
+              name="username"
+              autocomplete="username"
+              required
+              autofocus
+              placeholder="admin@lucabrasiinternational.com"
+            />
+          </label>
+          <label class="field">
+            Password
+            <input
+              type="password"
+              name="password"
+              autocomplete="current-password"
+              required
+              placeholder="••••••••••••"
+            />
+          </label>
+          <label class="field">
+            Authenticator code (if enabled)
+            <input
+              type="text"
+              name="otp"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              placeholder="6-digit code (optional unless MFA active)"
+            />
+          </label>
+          <button type="submit" class="btn btn-primary">Sign in</button>
         </form>
+      </div>
     </div>
-</div>
-</body>
+  </body>
 </html>

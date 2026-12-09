@@ -534,6 +534,21 @@ public class PartnerOperationsService {
         return m;
     }
 
+    @Transactional(readOnly = true)
+    public List<DeliveryPartner> eligibleDeliveryPartners(String pin) {
+        if (pin == null || !pin.matches("[0-9]{6}")) return List.of();
+        return deliveryPartnerRepository.findByActiveTrueOrderByFullNameAsc().stream()
+                .filter(partner -> matchesPincodeRules(pin, partner.getServiceablePincodes())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<BrandPartner> eligibleBrandPartners(String pin) {
+        if (pin == null || !pin.matches("[0-9]{6}")) return List.of();
+        return brandPartnerRepository.findByStatusOrderByBusinessNameAsc("APPROVED").stream()
+                .filter(partner -> matchesPincodeRules(pin, partner.getServiceablePincodes())
+                        || pin.equals(partner.getPincode())).toList();
+    }
+
     private boolean matchesPincodeRules(String pin, String rulesCsv) {
         if (rulesCsv == null || rulesCsv.isBlank()) return false;
         for (String raw : rulesCsv.split("[,;\\s]+")) {

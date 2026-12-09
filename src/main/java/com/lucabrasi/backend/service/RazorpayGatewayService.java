@@ -1,74 +1,44 @@
 package com.lucabrasi.backend.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucabrasi.backend.config.AppProperties;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import com.lucabrasi.backend.payments.RazorpaySdkFactory;
+import com.razorpay.RazorpayClient;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.Duration;
-import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Map;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.json.JSONObject;
 import org.springframework.stereotype.Service;
 
 @Service
 public class RazorpayGatewayService {
-
     private final AppProperties.Razorpay config;
-    private final ObjectMapper objectMapper;
-    private final HttpClient httpClient;
+    private final RazorpaySdkFactory sdkFactory;
 
-    public RazorpayGatewayService(AppProperties properties, ObjectMapper objectMapper) {
+    public RazorpayGatewayService(AppProperties properties, RazorpaySdkFactory sdkFactory) {
         this.config = properties.getRazorpay();
-        this.objectMapper = objectMapper;
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .build();
+        this.sdkFactory = sdkFactory;
     }
 
-    public boolean isConfigured() {
-        return config.isConfigured();
-    }
-
-    public String keyId() {
-        return config.getKeyId();
-    }
+    public boolean isConfigured() { return config.isConfigured(); }
+    public String keyId() { return config.getKeyId(); }
 
     public ProviderOrder createOrder(long amountPaise, String receipt, Map<String, String> notes) {
-        if (!config.isConfigured()) {
-            throw new IllegalStateException("PAYMENT_NOT_CONFIGURED");
-        }
+        if (!isConfigured()) throw new IllegalStateException("PAYMENT_NOT_CONFIGURED");
+        if (amountPaise <= 0) throw new IllegalArgumentException("Payment amount must be positive.");
         try {
-            String body = objectMapper.writeValueAsString(Map.of(
-                    "amount", amountPaise,
-                    "currency", "INR",
-                    "receipt", receipt,
-                    "notes", notes
-            ));
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://api.razorpay.com/v1/orders"))
-                    .timeout(Duration.ofSeconds(15))
-                    .header("Authorization", basicAuth())
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body))
-                    .build();
-
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("Razorpay order creation failed with HTTP " + response.statusCode());
+            var order = client().orders.create(new JSONObject(Map.of(
+                    "amount", amountPaise, "currency", "INR", "receipt", receipt, "notes", notes)));
+            String id = order.get("id");
+            Number amount = order.get("amount");
+            String currency = order.get("currency");
+            if (id == null || !id.matches("order_[A-Za-z0-9]+") || amount == null
+                    || amount.longValue() != amountPaise || !"INR".equals(currency)) {
+                throw new IllegalStateException("Razorpay returned an invalid order.");
             }
-            JsonNode json = objectMapper.readTree(response.body());
-            return new ProviderOrder(
-                    json.path("id").asText(),
-                    json.path("amount").asLong(),
-                    json.path("currency").asText("INR")
-            );
+            return new ProviderOrder(id, amount.longValue(), currency);
         } catch (IllegalStateException ex) {
             throw ex;
         } catch (Exception ex) {
@@ -77,43 +47,31 @@ public class RazorpayGatewayService {
     }
 
     public boolean verifyCheckoutSignature(String orderId, String paymentId, String suppliedSignature) {
-        if (!config.isConfigured() || orderId == null || paymentId == null || suppliedSignature == null) {
-            return false;
-        }
-        String expected = hmacSha256Hex(orderId + "|" + paymentId, config.getKeySecret());
-        return constantTimeHexEquals(expected, suppliedSignature);
+        if (!isConfigured() || orderId == null || paymentId == null || suppliedSignature == null) return false;
+        return constantTimeHexEquals(hmacSha256Hex(orderId + "|" + paymentId, config.getKeySecret()), suppliedSignature);
     }
 
     public boolean verifyWebhookSignature(String rawPayload, String suppliedSignature) {
         String secret = config.getWebhookSecret();
-        if (secret == null || secret.isBlank() || rawPayload == null || suppliedSignature == null) {
-            return false;
-        }
-        String expected = hmacSha256Hex(rawPayload, secret);
-        return constantTimeHexEquals(expected, suppliedSignature);
+        if (secret == null || secret.isBlank() || rawPayload == null || suppliedSignature == null) return false;
+        return constantTimeHexEquals(hmacSha256Hex(rawPayload, secret), suppliedSignature);
     }
 
     public boolean isPaymentCaptured(String paymentId, String expectedOrderId, long expectedAmountPaise) {
-        if (!config.isConfigured()) return false;
+        if (!isConfigured() || paymentId == null || !paymentId.matches("pay_[A-Za-z0-9]+")) return false;
         try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://api.razorpay.com/v1/payments/" + paymentId))
-                    .timeout(Duration.ofSeconds(15))
-                    .header("Authorization", basicAuth())
-                    .GET()
-                    .build();
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                return false;
-            }
-            JsonNode json = objectMapper.readTree(response.body());
-            return expectedOrderId.equals(json.path("order_id").asText())
-                    && expectedAmountPaise == json.path("amount").asLong()
-                    && "INR".equalsIgnoreCase(json.path("currency").asText())
-                    && "captured".equalsIgnoreCase(json.path("status").asText());
+            var payment = client().payments.fetch(paymentId);
+            Number amount = payment.get("amount");
+            return expectedOrderId.equals(payment.get("order_id")) && amount != null
+                    && amount.longValue() == expectedAmountPaise
+                    && "INR".equals(payment.get("currency")) && "captured".equals(payment.get("status"));
         } catch (Exception ex) {
             return false;
         }
+    }
+
+    private RazorpayClient client() throws com.razorpay.RazorpayException {
+        return sdkFactory.create(config.getKeyId(), config.getKeySecret());
     }
 
     public static String hmacSha256Hex(String data, String secret) {
@@ -134,10 +92,5 @@ public class RazorpayGatewayService {
         );
     }
 
-    private String basicAuth() {
-        String raw = config.getKeyId() + ":" + config.getKeySecret();
-        return "Basic " + Base64.getEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
-    }
-
-    public record ProviderOrder(String orderId, long amountPaise, String currency) {}
+    public record ProviderOrder(String orderId, long amountPaise, String currency) { }
 }

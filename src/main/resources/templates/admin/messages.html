@@ -1,0 +1,108 @@
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Message studio | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
+      <main class="main">
+        <div class="topbar">
+          <div>
+            <span class="kicker">Growth / Communications</span>
+            <h1>Message studio</h1>
+            <p>
+              Preview customer communication templates before connecting a
+              sending provider.
+            </p>
+          </div>
+          <span class="badge badge-warn">Preview only</span>
+        </div>
+        <div class="alert alert-info">
+          Email, SMS and WhatsApp sending are not configured. This preview does
+          not send or save messages.
+        </div>
+        <div class="tabs" aria-label="Communication channels">
+          <span class="badge badge-gold">Email preview</span
+          ><span class="badge">SMS · Not configured</span
+          ><span class="badge">WhatsApp · Not configured</span>
+        </div>
+        <div class="studio-grid">
+          <section class="card template-list">
+            <h2>Templates</h2>
+            <button
+              type="button"
+              class="template-option"
+              data-message-template
+              data-subject="Your Luca Brasi order is confirmed"
+              data-message="Hello {{customer_name}},&#10;&#10;Thank you for your order {{order_code}}. We will update you when your items are ready.&#10;&#10;Luca Brasi International"
+            >
+              Order confirmation
+            </button>
+            <button
+              type="button"
+              class="template-option"
+              data-message-template
+              data-subject="Your order is on its way"
+              data-message="Hello {{customer_name}},&#10;&#10;Order {{order_code}} has been dispatched.&#10;Track your delivery: {{tracking_link}}&#10;&#10;Luca Brasi International"
+            >
+              Dispatch update
+            </button>
+            <button
+              type="button"
+              class="template-option"
+              data-message-template
+              data-subject="Welcome to the Luca Brasi partner network"
+              data-message="Hello {{partner_name}},&#10;&#10;Your partner application is ready for review. Please contact our operations team if you need help.&#10;&#10;Luca Brasi International"
+            >
+              Partner invitation
+            </button>
+          </section>
+          <section class="card">
+            <h2>Compose preview</h2>
+            <div style="display: grid; gap: 16px">
+              <label class="field"
+                >Recipient<input
+                  type="email"
+                  placeholder="customer@example.com"
+                  autocomplete="off" /></label
+              ><label class="field"
+                >Subject<input
+                  type="text"
+                  data-message-subject
+                  value="Your Luca Brasi order is confirmed" /></label
+              ><label class="field"
+                >Message<textarea rows="12" data-message-body>
+Hello {{customer_name}},&#10;&#10;Thank you for your order {{order_code}}.&#10;&#10;Luca Brasi International</textarea
+                >
+              </label>
+              <p class="muted">
+                Template variables are placeholders in this preview. Confirm
+                recipient details and consent before any future sending
+                integration.
+              </p>
+              <button class="btn btn-primary" type="button" disabled>
+                Sending provider required
+              </button>
+            </div>
+          </section>
+          <section class="card">
+            <h2>Live preview</h2>
+            <div class="email-preview" data-message-preview></div>
+            <p class="section-label">Preview text only · Nothing sent</p>
+          </section>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

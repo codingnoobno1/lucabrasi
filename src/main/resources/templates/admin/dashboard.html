@@ -1,115 +1,276 @@
-<!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="en">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title>Overview | Luca Brasi Admin</title>
-    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
-</head>
-<body>
-<div class="shell">
-    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
-
-    <main class="main">
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overview | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
+      <main class="main">
         <div class="topbar">
-            <div>
-                <span class="kicker">Luca Brasi International · PostgreSQL Live</span>
-                <h1>Store Operations Overview</h1>
-            </div>
-            <div class="inline-form">
-                <span class="badge" th:classappend="${razorpayConfigured} ? 'badge-ok' : 'badge-warn'"
-                      th:text="${razorpayConfigured} ? 'Razorpay: Live Keys Active' : 'Razorpay: Keys Pending'"></span>
-                <a sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')" class="btn btn-primary" th:href="@{/admin/pricing}">Manage Daily Offers</a>
-            </div>
+          <div>
+            <span class="kicker">Workspace / Overview</span>
+            <h1>Your operations, at a glance</h1>
+            <p>
+              Focus on the work that needs attention. Figures below cover all
+              recorded activity.
+            </p>
+          </div>
+          <div class="inline-form">
+            <span
+              class="badge"
+              th:classappend="${paymentConfigured} ? 'badge-ok' : 'badge-warn'"
+              th:text="${paymentConfigured} ? 'Payment keys configured' : 'Payment setup needed'"
+            ></span
+            ><a
+              sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')"
+              class="btn btn-primary"
+              th:href="@{/admin/pricing}"
+              >Manage Daily Offers</a
+            >
+          </div>
         </div>
-
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
-
-        <section class="kpi-grid">
-            <div class="kpi gold" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
-                <span>Paid Revenue</span>
-                <strong th:text="'₹' + ${#numbers.formatInteger(revenueRupees, 1, 'COMMA')}">₹0</strong>
-                <small th:text="${paidOrders} + ' paid of ' + ${totalOrders} + ' total orders'"></small>
-            </div>
-            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
-                <span>Pending Order Acceptance</span>
-                <strong th:text="${pendingAcceptanceOrders}">0</strong>
-                <small><a th:href="@{/admin/orders}" style="color:var(--gold-400)">Review &amp; accept orders →</a></small>
-            </div>
-            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
-                <span>Brand &amp; Delivery Partners</span>
-                <strong th:text="${activeBrandPartners} + ' / ' + ${activeDeliveryPartners}">0 / 0</strong>
-                <small>Approved brand · active riders</small>
-            </div>
-            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
-                <span>Collab &amp; Refund Queue</span>
-                <strong th:text="${pendingCollabs} + ' / ' + ${pendingRefunds}">0 / 0</strong>
-                <small><a th:href="@{/admin/collabs}" style="color:var(--gold-400)">Collabs</a> · <a th:href="@{/admin/refunds}" style="color:var(--gold-400)">Refunds</a></small>
-            </div>
-            <div class="kpi">
-                <span>Catalog Products</span>
-                <strong th:text="${totalProducts}">5</strong>
-                <small>Azure Blob media store ready</small>
-            </div>
-            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
-                <span>Active Dealer Coupons</span>
-                <strong th:text="${activeCoupons} + ' / ' + ${totalCoupons}">0 / 20</strong>
-                <small>Activate as dealers join</small>
-            </div>
-            <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
-                <span>New Partner Enquiries</span>
-                <strong th:text="${newEnquiries}">0</strong>
-                <small th:text="${pendingReviews} + ' reviews awaiting review'"></small>
-            </div>
+        <section
+          class="attention-bar"
+          sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+          aria-label="Needs attention"
+        >
+          <strong>Needs attention</strong
+          ><a th:href="@{/admin/orders(status='PENDING_ACCEPTANCE')}"
+            ><b th:text="${pendingAcceptanceOrders}">0</b> orders to accept →</a
+          ><a th:href="@{/admin/refunds}"
+            ><b th:text="${pendingRefunds}">0</b> refunds to review →</a
+          ><a th:href="@{/admin/enquiries}"
+            ><b th:text="${newEnquiries}">0</b> new enquiries →</a
+          >
         </section>
-
-        <div class="grid-2">
-            <section class="card" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
-                <div class="card-head">
-                    <h2>Recent Orders</h2>
-                    <a class="btn btn-sm" th:href="@{/admin/orders}">View All</a>
-                </div>
-                <div class="table-wrap" th:if="${!#lists.isEmpty(recentOrders)}">
-                    <table>
-                        <thead>
-                        <tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Stage</th></tr>
-                        </thead>
-                        <tbody>
-                        <tr th:each="o : ${recentOrders}">
-                            <td><a th:href="@{'/admin/orders/' + ${o.id}}" th:text="${o.orderCode}"></a></td>
-                            <td th:text="${o.customerName} + ' (' + ${o.city} + ')'"></td>
-                            <td th:text="'₹' + ${o.totalRupees}"></td>
-                            <td><span class="badge" th:classappend="${o.paymentStatus == 'PAID'} ? 'badge-ok' : 'badge-warn'" th:text="${o.paymentStatus}"></span></td>
-                            <td><span class="badge badge-gold" th:text="${o.fulfillmentStatus}"></span></td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <p th:if="${#lists.isEmpty(recentOrders)}" style="color:var(--text-muted)">No customer orders recorded yet. Orders submitted via Next.js checkout appear here immediately.</p>
+        <section class="kpi-grid four">
+          <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
+            <span>Collected revenue</span
+            ><strong
+              th:text="'₹' + ${#numbers.formatInteger(revenueRupees, 1, 'COMMA')}"
+            ></strong
+            ><small>All time · Paid orders only</small>
+          </div>
+          <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
+            <span>Total orders</span><strong th:text="${totalOrders}"></strong
+            ><small th:text="${paidOrders} + ' paid orders'"></small>
+          </div>
+          <div class="kpi">
+            <span>Catalog products</span
+            ><strong th:text="${totalProducts}"></strong
+            ><small>Across your catalog</small>
+          </div>
+          <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
+            <span>Ready for dispatch</span
+            ><strong th:text="${readyOrders}"></strong
+            ><small>Orders marked packed</small>
+          </div>
+        </section>
+        <div class="dashboard-grid">
+          <div>
+            <section
+              class="card"
+              sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+            >
+              <div class="card-head">
+                <h2>Order pipeline</h2>
+                <span class="section-label">Current fulfillment states</span>
+              </div>
+              <div class="order-pipeline">
+                <a
+                  th:each="stage : ${fulfillmentStages}"
+                  th:href="@{/admin/orders(status=${stage.status})}"
+                  ><span th:text="${stage.label}"></span
+                  ><strong th:text="${stage.count}"></strong
+                ></a>
+              </div>
             </section>
-
-            <section class="card" sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')">
-                <div class="card-head">
-                    <h2>Low Stock Watch (&le; 15 units)</h2>
-                    <a class="btn btn-sm" th:href="@{/admin/products}">Manage Stock</a>
-                </div>
-                <div class="table-wrap" th:if="${!#lists.isEmpty(lowStockProducts)}">
-                    <table>
-                        <thead><tr><th>Product</th><th>SKU</th><th>Units</th><th></th></tr></thead>
-                        <tbody>
-                        <tr th:each="p : ${lowStockProducts}">
-                            <td th:text="${p.name}"></td>
-                            <td th:text="${p.skuCode}"></td>
-                            <td><span class="badge badge-danger" th:text="${p.stockQuantity} + ' left'"></span></td>
-                            <td><a class="btn btn-sm" th:href="@{'/admin/products/' + ${p.id} + '/edit'}">Edit</a></td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <p th:if="${#lists.isEmpty(lowStockProducts)}" style="color:var(--text-muted)">All catalog items have healthy inventory levels.</p>
+            <section
+              class="card"
+              sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"
+            >
+              <div class="card-head">
+                <h2>Recent Orders</h2>
+                <a class="btn btn-sm" th:href="@{/admin/orders}"
+                  >View all orders →</a
+                >
+              </div>
+              <div class="table-wrap" th:if="${!#lists.isEmpty(recentOrders)}">
+                <table class="mobile-records">
+                  <thead>
+                    <tr>
+                      <th>Order</th>
+                      <th>Customer</th>
+                      <th>Total</th>
+                      <th>Payment</th>
+                      <th>Fulfillment</th>
+                      <th>Next action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr th:each="o : ${recentOrders}">
+                      <td>
+                        <a
+                          th:href="@{'/admin/orders/' + ${o.id}}"
+                          th:text="${o.orderCode}"
+                        ></a>
+                      </td>
+                      <td>
+                        <strong th:text="${o.customerName}"></strong
+                        ><br /><small
+                          class="muted"
+                          th:text="${o.city} + ' · ' + ${o.pincode}"
+                        ></small>
+                      </td>
+                      <td class="nowrap" th:text="'₹' + ${o.totalRupees}"></td>
+                      <td>
+                        <span
+                          class="badge"
+                          th:classappend="${o.paymentStatus == 'PAID'} ? 'badge-ok' : 'badge-warn'"
+                          th:text="${#strings.capitalize(#strings.toLowerCase(o.paymentStatus))}"
+                        ></span>
+                      </td>
+                      <td>
+                        <span
+                          class="badge badge-gold"
+                          th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(o.fulfillmentStatus, '_', ' ')))}"
+                        ></span>
+                      </td>
+                      <td>
+                        <a
+                          class="btn btn-sm"
+                          th:href="@{'/admin/orders/' + ${o.id}}"
+                          th:text="${o.acceptanceStatus == 'PENDING_ACCEPTANCE'} ? 'Review order' : 'View details'"
+                        ></a>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="empty-state" th:if="${#lists.isEmpty(recentOrders)}">
+                <strong>Your orders will appear here</strong
+                ><span
+                  >New orders can be reviewed and assigned from this
+                  workspace.</span
+                >
+              </div>
             </section>
+            <section
+              class="card"
+              sec:authorize="hasAnyRole('ADMIN','CATALOG_EDITOR')"
+            >
+              <div class="card-head">
+                <h2>Inventory watch</h2>
+                <a class="btn btn-sm" th:href="@{/admin/products}"
+                  >Manage stock →</a
+                >
+              </div>
+              <p class="section-label">Products with 15 units or fewer.</p>
+              <div
+                class="table-wrap"
+                th:if="${!#lists.isEmpty(lowStockProducts)}"
+              >
+                <table class="mobile-records">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>SKU</th>
+                      <th>Stock</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr th:each="p : ${lowStockProducts}">
+                      <td th:text="${p.name}"></td>
+                      <td><code th:text="${p.skuCode}"></code></td>
+                      <td>
+                        <span
+                          class="badge badge-danger"
+                          th:text="${p.stockQuantity} + ' left'"
+                        ></span>
+                      </td>
+                      <td>
+                        <a
+                          class="btn btn-sm"
+                          th:href="@{'/admin/products/' + ${p.id} + '/edit'}"
+                          >Edit product</a
+                        >
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div
+                class="empty-state"
+                th:if="${#lists.isEmpty(lowStockProducts)}"
+              >
+                <strong>Stock levels look healthy</strong>No products are below
+                the watch threshold.
+              </div>
+            </section>
+          </div>
+          <div sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
+            <section class="card">
+              <div class="card-head">
+                <h2>Your partner network</h2>
+                <a th:href="@{/admin/coverage}">Check a PIN →</a>
+              </div>
+              <div class="network-stats">
+                <div class="network-stat">
+                  <strong th:text="${activeBrandPartners}"></strong
+                  ><span>Approved brand partners</span>
+                </div>
+                <div class="network-stat">
+                  <strong th:text="${activeDeliveryPartners}"></strong
+                  ><span>Active delivery partners</span>
+                </div>
+                <div class="network-stat">
+                  <strong th:text="${activeCoupons}"></strong
+                  ><span>Active dealer coupons</span>
+                </div>
+                <div class="network-stat">
+                  <strong th:text="${pendingCollabs}"></strong
+                  ><span>Collaboration requests</span>
+                </div>
+              </div>
+              <p class="muted">
+                Partner status is managed by your team. Active status is not
+                live rider availability.
+              </p>
+            </section>
+            <section class="card">
+              <h2>Quick actions</h2>
+              <div style="display: grid; gap: 10px">
+                <a class="btn" th:href="@{/admin/dispatch}"
+                  >Open dispatch board →</a
+                ><a class="btn" th:href="@{/admin/brand-partners}"
+                  >Manage brand partners →</a
+                ><a class="btn" th:href="@{/admin/messages}"
+                  >Preview message templates →</a
+                ><a class="btn" th:href="@{/admin/reviews}"
+                  >Review customer feedback →</a
+                >
+              </div>
+              <p
+                class="muted"
+                th:text="${pendingReviews} + ' hidden reviews · ' + ${newEnquiries} + ' new enquiries'"
+              ></p>
+            </section>
+          </div>
         </div>
-    </main>
-</div>
-</body>
+      </main>
+    </div>
+  </body>
 </html>

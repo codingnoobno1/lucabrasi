@@ -205,7 +205,7 @@ class LucaBrasiBackendIntegrationTest {
     @Test
     @WithMockUser(username = "admin@lucabrasiinternational.com", roles = "ADMIN")
     void authenticatedAdminCanViewDashboardUpdatePricingUploadMediaAndActivateCoupon() throws Exception {
-        mockMvc.perform(get("/admin")).andExpect(status().isOk()).andExpect(content().string(containsString("Store Operations Overview")));
+        mockMvc.perform(get("/admin")).andExpect(status().isOk()).andExpect(content().string(containsString("Your operations, at a glance")));
         mockMvc.perform(get("/admin/products")).andExpect(status().isOk());
         mockMvc.perform(get("/admin/pricing")).andExpect(status().isOk());
         mockMvc.perform(get("/admin/coupons")).andExpect(status().isOk());

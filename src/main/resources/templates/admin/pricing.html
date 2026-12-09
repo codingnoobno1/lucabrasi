@@ -1,100 +1,223 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pricing &amp; Daily Offers | Luca Brasi Admin</title>
-    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
-</head>
-<body>
-<div class="shell">
-    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
 
-    <main class="main">
+      <main class="main">
         <div class="topbar">
-            <div>
-                <span class="kicker">Live Pricing Control · Audited</span>
-                <h1>MRP, Selling Price &amp; Daily Promotional Offers</h1>
-            </div>
+          <div>
+            <span class="kicker">Live Pricing Control · Audited</span>
+            <h1>Pricing &amp; offers</h1>
+          </div>
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <nav class="tabs" aria-label="Catalog sections">
+          <a th:href="@{/admin/products}">Products &amp; categories</a
+          ><a class="active" th:href="@{/admin/pricing}"
+            >Pricing &amp; offers</a
+          >
+        </nav>
 
-        <section class="card" style="border-color:var(--border)">
-            <h2>One-Click Daily Bulk Discount Campaign</h2>
-            <p style="color:var(--text-muted); font-size:13px; margin-top:-6px">
-                Instantly update selling prices and promotional titles (e.g. Startup Offer, Launch Offer, Limited Period Offer) across all products or one category.
-            </p>
-            <form th:action="@{/admin/pricing/bulk-discount}" method="post" class="form-grid" style="align-items:end">
-                <label class="field">Target Category
-                    <select name="categoryId">
-                        <option value="">All Active Categories</option>
-                        <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option>
-                    </select>
-                </label>
-                <label class="field">Discount % Off MRP (0–75%)
-                    <input type="number" name="discountPercent" min="0" max="75" value="35" required/>
-                </label>
-                <label class="field">Offer Title
-                    <input type="text" name="offerTitle" list="offer-presets" value="Launch Offer" required/>
-                    <datalist id="offer-presets">
-                        <option th:each="preset : ${offerPresets}" th:value="${preset}"></option>
-                    </datalist>
-                </label>
-                <div><button type="submit" class="btn btn-primary" style="width:100%">Apply Daily Campaign</button></div>
-            </form>
+        <section class="card" style="border-color: var(--border)">
+          <h2>Create a discount campaign</h2>
+          <p
+            style="color: var(--text-muted); font-size: 13px; margin-top: -6px"
+          >
+            Instantly update selling prices and promotional titles (e.g. Startup
+            Offer, Launch Offer, Limited Period Offer) across all products or
+            one category.
+          </p>
+          <form
+            th:action="@{/admin/pricing/bulk-discount}"
+            method="post"
+            class="form-grid"
+            data-confirm="Apply this price campaign to the selected category or all active categories?"
+            style="align-items: end"
+          >
+            <label class="field"
+              >Target Category
+              <select name="categoryId">
+                <option value="">All Active Categories</option>
+                <option
+                  th:each="c : ${categories}"
+                  th:value="${c.id}"
+                  th:text="${c.name}"
+                ></option>
+              </select>
+            </label>
+            <label class="field"
+              >Discount % Off MRP (0–75%)
+              <input
+                type="number"
+                name="discountPercent"
+                min="0"
+                max="75"
+                value="35"
+                required
+              />
+            </label>
+            <label class="field"
+              >Offer Title
+              <input
+                type="text"
+                name="offerTitle"
+                list="offer-presets"
+                value="Launch Offer"
+                required
+              />
+              <datalist id="offer-presets">
+                <option
+                  th:each="preset : ${offerPresets}"
+                  th:value="${preset}"
+                ></option>
+              </datalist>
+            </label>
+            <div>
+              <button type="submit" class="btn btn-primary" style="width: 100%">
+                Apply Daily Campaign
+              </button>
+            </div>
+          </form>
         </section>
 
         <section class="card">
-            <h2>Individual Product Pricing</h2>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                    <tr><th>Product</th><th>MRP (₹)</th><th>Selling Price (₹)</th><th>Derived Discount</th><th>Offer Title</th><th>Action</th></tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="p : ${products}">
-                        <form th:action="@{'/admin/pricing/' + ${p.id}}" method="post">
-                            <td>
-                                <strong th:text="${p.name}"></strong><br/>
-                                <small style="color:var(--text-muted)" th:text="${p.skuCode} + ' · ' + ${p.category.name}"></small>
-                            </td>
-                            <td style="width:120px"><input type="number" name="mrp" min="1" required th:value="${p.mrp}"/></td>
-                            <td style="width:130px"><input type="number" name="price" min="1" required th:value="${p.price}"/></td>
-                            <td>
-                                <span class="badge badge-gold" th:text="${p.discountPercent} + '% OFF'"></span><br/>
-                                <small style="color:var(--text-muted)" th:text="'Save ₹' + ${p.mrp - p.price}"></small>
-                            </td>
-                            <td style="min-width:190px"><input type="text" name="offerTitle" list="offer-presets" required th:value="${p.offerTitle}"/></td>
-                            <td><button type="submit" class="btn btn-primary btn-sm">Update</button></td>
-                        </form>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
+          <h2>Product pricing</h2>
+          <div class="table-wrap">
+            <table class="mobile-records">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>MRP (₹)</th>
+                  <th>Selling Price (₹)</th>
+                  <th>Derived Discount</th>
+                  <th>Offer Title</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="p : ${products}">
+                  <td>
+                    <form
+                      th:id="'price-' + ${p.id}"
+                      th:action="@{'/admin/pricing/' + ${p.id}}"
+                      method="post"
+                    ></form>
+                    <strong th:text="${p.name}"></strong><br />
+                    <small
+                      style="color: var(--text-muted)"
+                      th:text="${p.skuCode} + ' · ' + ${p.category.name}"
+                    ></small>
+                  </td>
+                  <td style="width: 120px">
+                    <input
+                      th:attr="form=${'price-' + p.id}"
+                      type="number"
+                      name="mrp"
+                      aria-label="MRP in rupees"
+                      min="1"
+                      required
+                      th:value="${p.mrp}"
+                    />
+                  </td>
+                  <td style="width: 130px">
+                    <input
+                      th:attr="form=${'price-' + p.id}"
+                      type="number"
+                      name="price"
+                      aria-label="Selling price in rupees"
+                      min="1"
+                      required
+                      th:value="${p.price}"
+                    />
+                  </td>
+                  <td>
+                    <span
+                      class="badge badge-gold"
+                      th:text="${p.discountPercent} + '% OFF'"
+                    ></span
+                    ><br />
+                    <small
+                      style="color: var(--text-muted)"
+                      th:text="'Save ₹' + ${p.mrp - p.price}"
+                    ></small>
+                  </td>
+                  <td style="min-width: 190px">
+                    <input
+                      th:attr="form=${'price-' + p.id}"
+                      type="text"
+                      name="offerTitle"
+                      aria-label="Offer title"
+                      list="offer-presets"
+                      required
+                      th:value="${p.offerTitle}"
+                    />
+                  </td>
+                  <td>
+                    <button
+                      th:attr="form=${'price-' + p.id}"
+                      type="submit"
+                      class="btn btn-primary btn-sm"
+                    >
+                      Update
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section class="card">
-            <h2>Price Audit Trail (Last 30 Changes)</h2>
-            <div class="table-wrap" th:if="${!#lists.isEmpty(auditLogs)}">
-                <table>
-                    <thead><tr><th>Time (UTC)</th><th>SKU</th><th>Actor</th><th>MRP</th><th>Price</th><th>Offer</th><th>Reason</th></tr></thead>
-                    <tbody>
-                    <tr th:each="log : ${auditLogs}">
-                        <td th:text="${log.createdAt}"></td>
-                        <td><code th:text="${log.productSku}"></code></td>
-                        <td th:text="${log.actor}"></td>
-                        <td th:text="'₹' + ${log.oldMrp} + ' → ₹' + ${log.newMrp}"></td>
-                        <td th:text="'₹' + ${log.oldPrice} + ' → ₹' + ${log.newPrice}"></td>
-                        <td th:text="${log.oldOffer} + ' → ' + ${log.newOffer}"></td>
-                        <td th:text="${log.reason}"></td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-            <p th:if="${#lists.isEmpty(auditLogs)}" style="color:var(--text-muted)">No price changes logged yet.</p>
+          <h2>Price Audit Trail (Last 30 Changes)</h2>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(auditLogs)}">
+            <table class="mobile-records">
+              <thead>
+                <tr>
+                  <th>Time (UTC)</th>
+                  <th>SKU</th>
+                  <th>Actor</th>
+                  <th>MRP</th>
+                  <th>Price</th>
+                  <th>Offer</th>
+                  <th>Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="log : ${auditLogs}">
+                  <td th:text="${log.createdAt}"></td>
+                  <td><code th:text="${log.productSku}"></code></td>
+                  <td th:text="${log.actor}"></td>
+                  <td
+                    th:text="'₹' + ${log.oldMrp} + ' → ₹' + ${log.newMrp}"
+                  ></td>
+                  <td
+                    th:text="'₹' + ${log.oldPrice} + ' → ₹' + ${log.newPrice}"
+                  ></td>
+                  <td th:text="${log.oldOffer} + ' → ' + ${log.newOffer}"></td>
+                  <td th:text="${log.reason}"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p
+            th:if="${#lists.isEmpty(auditLogs)}"
+            style="color: var(--text-muted)"
+          >
+            No price changes logged yet.
+          </p>
         </section>
-    </main>
-</div>
-</body>
+      </main>
+    </div>
+  </body>
 </html>

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, codex/admin-ui-v2]
   workflow_dispatch:
     inputs:
       platform:
@@ -47,6 +47,14 @@ jobs:
 
       - name: Compile, run unit/integration tests & package JAR
         run: mvn -B test package
+
+      - name: Set up Node for browser SDK contract tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Verify browser payment SDK callbacks require server confirmation
+        run: node --test tools/payment-sdk.test.mjs
 
   terraform-validate:
     runs-on: ubuntu-latest

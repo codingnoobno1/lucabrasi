@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.lucabrasi.backend.api.dto.StorefrontDtos;
+import com.lucabrasi.backend.payments.PaytmGatewayService;
+import com.lucabrasi.backend.payments.PaymentDtos;
 import com.lucabrasi.backend.domain.CustomerOrder;
 import com.lucabrasi.backend.domain.OrderItem;
 import com.lucabrasi.backend.domain.PaymentEvent;
@@ -41,6 +43,7 @@ public class OrderService {
     private final CouponService couponService;
     private final StoreSettingsService settingsService;
     private final RazorpayGatewayService razorpayGatewayService;
+    private final PaytmGatewayService paytmGatewayService;
     private final ObjectMapper objectMapper;
 
     public OrderService(
@@ -50,6 +53,7 @@ public class OrderService {
             CouponService couponService,
             StoreSettingsService settingsService,
             RazorpayGatewayService razorpayGatewayService,
+            PaytmGatewayService paytmGatewayService,
             ObjectMapper objectMapper) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
@@ -57,11 +61,14 @@ public class OrderService {
         this.couponService = couponService;
         this.settingsService = settingsService;
         this.razorpayGatewayService = razorpayGatewayService;
+        this.paytmGatewayService = paytmGatewayService;
         this.objectMapper = objectMapper;
     }
 
     @Transactional
     public StorefrontDtos.CreateOrderResponse createOrder(StorefrontDtos.CreateOrderRequest req) {
+        String provider = req.paymentProvider() == null ? "RAZORPAY" : req.paymentProvider();
+        if (!List.of("RAZORPAY", "PAYTM").contains(provider)) throw new IllegalArgumentException("Unsupported payment provider.");
         if (req.items() == null || req.items().isEmpty()) {
             throw new IllegalArgumentException("Order must contain at least one product item.");
         }
@@ -71,23 +78,26 @@ public class OrderService {
             var existing = orderRepository.findByIdempotencyKey(req.idempotencyKey().trim());
             if (existing.isPresent()) {
                 CustomerOrder prev = existing.get();
-                boolean configured = razorpayGatewayService.isConfigured() && prev.getRazorpayOrderId() != null;
-                return new StorefrontDtos.CreateOrderResponse(
-                        prev.getOrderCode(), configured, configured ? razorpayGatewayService.keyId() : null,
-                        prev.getRazorpayOrderId(), prev.getTotalPaise(), prev.getCurrency(),
-                        prev.getSubtotalRupees(), prev.getDiscountRupees(), prev.getDeliveryRupees(), prev.getTotalRupees(),
-                        prev.getCouponCode(), "Existing pending order resumed safely (idempotent replay)."
-                );
+                if (!provider.equals(prev.getPaymentProvider())
+                        || !req.customerEmail().trim().equalsIgnoreCase(prev.getCustomerEmail())
+                        || !req.customerPhone().trim().equals(prev.getCustomerPhone())) {
+                    throw new IllegalArgumentException("Idempotency key does not match this checkout.");
+                }
+                PaymentDtos.PaytmCheckout checkout = "PAYTM".equals(provider) && canPay(prev)
+                        ? paytmGatewayService.createTransaction(prev.getProviderOrderId(), prev.getTotalPaise()) : null;
+                return response(prev, checkout);
             }
         }
 
+        if ("PAYTM".equals(provider) && !paytmGatewayService.isConfigured()) throw new IllegalStateException("PAYMENT_NOT_CONFIGURED");
         StoreSettings settings = settingsService.get();
         CustomerOrder order = new CustomerOrder();
-        order.setOrderCode("LBI-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
+        order.setOrderCode("LBI-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT));
         if (req.idempotencyKey() != null && !req.idempotencyKey().isBlank()) {
             order.setIdempotencyKey(req.idempotencyKey().trim());
         }
         order.setCurrency("INR");
+        order.setPaymentProvider(provider);
         order.setCustomerName(req.customerName().trim());
         order.setCustomerEmail(req.customerEmail().trim());
         order.setCustomerPhone(req.customerPhone().trim());
@@ -144,35 +154,34 @@ public class OrderService {
         order.setDeliveryPaise(deliveryRupees * 100L);
         order.setTotalPaise(totalRupees * 100L);
 
-        boolean paymentConfigured = razorpayGatewayService.isConfigured();
-        String razorpayOrderId = null;
-        if (paymentConfigured) {
-            RazorpayGatewayService.ProviderOrder providerOrder = razorpayGatewayService.createOrder(
-                    order.getTotalPaise(),
-                    order.getOrderCode(),
-                    Map.of("order_code", order.getOrderCode(), "city", order.getCity())
-            );
-            razorpayOrderId = providerOrder.orderId();
-            order.setRazorpayOrderId(razorpayOrderId);
+        PaymentDtos.PaytmCheckout checkout = null;
+        if ("RAZORPAY".equals(provider) && razorpayGatewayService.isConfigured()) {
+            var providerOrder = razorpayGatewayService.createOrder(order.getTotalPaise(), order.getOrderCode(),
+                    Map.of("order_code", order.getOrderCode(), "city", order.getCity()));
+            order.setRazorpayOrderId(providerOrder.orderId());
+            order.setProviderOrderId(providerOrder.orderId());
+        } else if ("PAYTM".equals(provider)) {
+            order.setProviderOrderId(order.getOrderCode());
+            checkout = paytmGatewayService.createTransaction(order.getProviderOrderId(), order.getTotalPaise());
         }
+        return response(orderRepository.save(order), checkout);
+    }
 
-        CustomerOrder saved = orderRepository.save(order);
-        return new StorefrontDtos.CreateOrderResponse(
-                saved.getOrderCode(),
-                paymentConfigured,
-                paymentConfigured ? razorpayGatewayService.keyId() : null,
-                razorpayOrderId,
-                saved.getTotalPaise(),
-                "INR",
-                saved.getSubtotalRupees(),
-                saved.getDiscountRupees(),
-                saved.getDeliveryRupees(),
-                saved.getTotalRupees(),
-                saved.getCouponCode(),
-                paymentConfigured
-                        ? "Order created. Complete secure payment via Razorpay Checkout."
-                        : "Order " + saved.getOrderCode() + " recorded. Configure Razorpay live keys on the Azure VM to activate instant online checkout."
-        );
+    private boolean canPay(CustomerOrder order) {
+        return List.of("PENDING", "FAILED").contains(order.getPaymentStatus())
+                && !"CANCELLED".equals(order.getFulfillmentStatus()) && !"REJECTED".equals(order.getAcceptanceStatus());
+    }
+
+    private StorefrontDtos.CreateOrderResponse response(CustomerOrder order, PaymentDtos.PaytmCheckout checkout) {
+        boolean configured = canPay(order) && ("PAYTM".equals(order.getPaymentProvider())
+                ? checkout != null : razorpayGatewayService.isConfigured() && order.getRazorpayOrderId() != null);
+        return new StorefrontDtos.CreateOrderResponse(order.getOrderCode(), configured,
+                configured && "RAZORPAY".equals(order.getPaymentProvider()) ? razorpayGatewayService.keyId() : null,
+                order.getRazorpayOrderId(), order.getTotalPaise(), order.getCurrency(), order.getSubtotalRupees(),
+                order.getDiscountRupees(), order.getDeliveryRupees(), order.getTotalRupees(), order.getCouponCode(),
+                configured ? "Complete secure payment using " + order.getPaymentProvider() + " checkout."
+                        : ("PAID".equals(order.getPaymentStatus()) ? "Payment already verified." : "Order recorded; online checkout is unavailable."),
+                order.getPaymentProvider(), order.getPaymentStatus(), checkout);
     }
 
     @Transactional
@@ -180,6 +189,7 @@ public class OrderService {
         CustomerOrder order = orderRepository.findByRazorpayOrderId(req.razorpayOrderId())
                 .orElseThrow(() -> new IllegalArgumentException("Order not found for Razorpay order ID."));
 
+        if (!"RAZORPAY".equals(order.getPaymentProvider())) throw new IllegalArgumentException("This order does not use Razorpay.");
         boolean sigOk = razorpayGatewayService.verifyCheckoutSignature(
                 req.razorpayOrderId(), req.razorpayPaymentId(), req.razorpaySignature());
         boolean captured = sigOk && razorpayGatewayService.isPaymentCaptured(
@@ -204,6 +214,7 @@ public class OrderService {
         if (!"PAID".equals(order.getPaymentStatus())) {
             order.setPaymentStatus("PAID");
             order.setRazorpayPaymentId(req.razorpayPaymentId());
+            order.setProviderPaymentId(req.razorpayPaymentId());
             orderRepository.save(order);
             couponService.incrementUsage(order.getCouponCode());
         }
@@ -244,6 +255,8 @@ public class OrderService {
             evt.setEventType(eventType);
             evt.setRazorpayOrderId(rzpOrderId);
             evt.setRazorpayPaymentId(rzpPaymentId);
+            evt.setProviderOrderId(rzpOrderId);
+            evt.setProviderPaymentId(rzpPaymentId);
             evt.setPayloadJson(rawPayload);
             paymentEventRepository.save(evt);
 
@@ -253,10 +266,11 @@ public class OrderService {
                 orderRepository.findByRazorpayOrderIdForUpdate(rzpOrderId).ifPresent(order -> {
                     boolean amountMatches = paidAmountPaise == order.getTotalPaise();
                     boolean currencyMatches = paidCurrency.equalsIgnoreCase(order.getCurrency() == null ? "INR" : order.getCurrency());
-                    if (amountMatches && currencyMatches
+                    if ("RAZORPAY".equals(order.getPaymentProvider()) && amountMatches && currencyMatches
                             && ("PENDING".equals(order.getPaymentStatus()) || "FAILED".equals(order.getPaymentStatus()))) {
                         order.setPaymentStatus("PAID");
                         order.setRazorpayPaymentId(rzpPaymentId);
+                        order.setProviderPaymentId(rzpPaymentId);
                         orderRepository.save(order);
                         couponService.incrementUsage(order.getCouponCode());
                     }
@@ -264,7 +278,7 @@ public class OrderService {
             } else if ("payment.failed".equalsIgnoreCase(eventType) && !rzpOrderId.isBlank()) {
                 orderRepository.findByRazorpayOrderIdForUpdate(rzpOrderId).ifPresent(order -> {
                     // Never downgrade an already PAID order
-                    if ("PENDING".equals(order.getPaymentStatus())) {
+                    if ("RAZORPAY".equals(order.getPaymentProvider()) && "PENDING".equals(order.getPaymentStatus())) {
                         order.setPaymentStatus("FAILED");
                         orderRepository.save(order);
                     }
@@ -329,6 +343,32 @@ public class OrderService {
     @Transactional(readOnly = true)
     public Page<CustomerOrder> listOrdersPage(int page) {
         return orderRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(Math.max(0, page), 25));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CustomerOrder> searchOrders(int page, String query, String status, String payment) {
+        String text = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        return orderRepository.findAll((root, cq, cb) -> {
+            var predicate = cb.conjunction();
+            if (!text.isEmpty()) {
+                predicate = cb.and(predicate, cb.or(
+                        cb.gt(cb.locate(cb.lower(root.get("orderCode")), text), 0),
+                        cb.gt(cb.locate(cb.lower(root.get("customerName")), text), 0),
+                        cb.gt(cb.locate(cb.lower(root.get("customerEmail")), text), 0),
+                        cb.gt(cb.locate(root.get("customerPhone"), text), 0),
+                        cb.gt(cb.locate(root.get("pincode"), text), 0)));
+            }
+            if ("PENDING_ACCEPTANCE".equals(status)) {
+                predicate = cb.and(predicate, cb.equal(root.get("acceptanceStatus"), status));
+            } else if (List.of("CONFIRMED", "QUALITY_CHECKED", "PACKED", "SHIPPED", "IN_TRANSIT", "DELIVERED", "CANCELLED").contains(status)) {
+                predicate = cb.and(predicate, cb.equal(root.get("fulfillmentStatus"), status));
+            }
+            if (List.of("PENDING", "PAID", "FAILED", "REFUNDED").contains(payment)) {
+                predicate = cb.and(predicate, cb.equal(root.get("paymentStatus"), payment));
+            }
+            return predicate;
+        }, PageRequest.of(Math.max(0, page), 25,
+                org.springframework.data.domain.Sort.by("createdAt", "id").descending()));
     }
 
     @Transactional(readOnly = true)

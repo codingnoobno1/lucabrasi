@@ -1,0 +1,114 @@
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Customer contacts | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
+      <main class="main">
+        <div class="topbar">
+          <div>
+            <span class="kicker">Growth / Customer contacts</span>
+            <h1>Customer contacts</h1>
+            <p>
+              Contact details from recorded orders. A customer may appear on
+              more than one order.
+            </p>
+          </div>
+          <a class="btn" th:href="@{/admin/messages}">Message studio →</a>
+        </div>
+        <section class="card">
+          <form class="toolbar" th:action="@{/admin/customers}" method="get">
+            <label class="field search-field"
+              >Search order contacts<input
+                type="search"
+                name="q"
+                th:value="${q}"
+                placeholder="Customer name, email or phone" /></label
+            ><button class="btn btn-primary" type="submit">Search</button>
+          </form>
+          <div class="table-wrap" th:if="${!ordersPage.empty}">
+            <table class="mobile-records">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Order</th>
+                  <th>Location</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="o : ${ordersPage.content}">
+                  <td><strong th:text="${o.customerName}"></strong></td>
+                  <td th:text="${o.orderCode}"></td>
+                  <td th:text="${o.city} + ' · ' + ${o.pincode}"></td>
+                  <td>
+                    <a
+                      th:href="'mailto:' + ${o.customerEmail}"
+                      th:text="${o.customerEmail}"
+                    ></a>
+                  </td>
+                  <td>
+                    <a
+                      th:href="'tel:' + ${o.customerPhone}"
+                      th:text="${o.customerPhone}"
+                    ></a>
+                  </td>
+                  <td>
+                    <a
+                      class="btn btn-sm"
+                      th:href="@{'/admin/orders/' + ${o.id}}"
+                      >View order</a
+                    >
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="empty-state" th:if="${ordersPage.empty}">
+            <strong>No matching contacts</strong>Try another search.
+          </div>
+          <p class="section-label">
+            Email and phone links open your device's apps. Contact details do
+            not establish marketing consent.
+          </p>
+          <nav
+            class="pagination"
+            aria-label="Contact pages"
+            th:if="${ordersPage.totalPages > 1}"
+          >
+            <span
+              th:text="'Page ' + ${ordersPage.number + 1} + ' of ' + ${ordersPage.totalPages}"
+            ></span>
+            <div class="inline-form">
+              <a
+                class="btn btn-sm"
+                th:if="${ordersPage.hasPrevious()}"
+                th:href="@{/admin/customers(page=${ordersPage.number - 1},q=${q})}"
+                >Previous</a
+              ><a
+                class="btn btn-sm"
+                th:if="${ordersPage.hasNext()}"
+                th:href="@{/admin/customers(page=${ordersPage.number + 1},q=${q})}"
+                >Next</a
+              >
+            </div>
+          </nav>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

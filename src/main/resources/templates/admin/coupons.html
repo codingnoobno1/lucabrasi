@@ -1,69 +1,205 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>20 Dealer Coupons | Luca Brasi Admin</title>
-    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
-</head>
-<body>
-<div class="shell">
-    <aside th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"></aside>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
 
-    <main class="main">
+      <main class="main">
         <div class="topbar">
-            <div>
-                <span class="kicker">Authorised Dealer Network</span>
-                <h1>Dealer Discount Coupons (<span th:text="${activeCount} + ' / ' + ${#lists.size(coupons)} + ' Active'"></span>)</h1>
-            </div>
+          <div>
+            <span class="kicker">Authorised Dealer Network</span>
+            <h1>
+              Dealer Discount Coupons (<span
+                th:text="${activeCount} + ' / ' + ${#lists.size(coupons)} + ' Active'"
+              ></span
+              >)
+            </h1>
+          </div>
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <nav class="tabs" aria-label="Payment sections">
+          <a th:href="@{/admin/payments}">Transactions</a
+          ><a th:href="@{/admin/refunds}">Refunds &amp; policies</a
+          ><a class="active" th:href="@{/admin/coupons}">Dealer coupons</a>
+        </nav>
 
-        <section class="card">
-            <h2>Add Extra Dealer Coupon</h2>
-            <form th:action="@{/admin/coupons/create}" method="post" class="form-grid" style="align-items:end">
-                <label class="field">Coupon Code <input type="text" name="code" required placeholder="LBI-DEALER-21"/></label>
-                <label class="field">Dealer Name <input type="text" name="dealerName" required placeholder="Royal Menswear, Karnal"/></label>
-                <label class="field">Discount % <input type="number" name="discountPercent" min="1" max="60" value="10" required/></label>
-                <label class="field">Min Order (₹) <input type="number" name="minOrderAmount" min="0" value="0"/></label>
-                <label class="checkbox-row" style="padding-bottom:10px"><input type="checkbox" name="active" value="true"/> Activate now</label>
-                <div><button type="submit" class="btn btn-primary" style="width:100%">Create Coupon</button></div>
-            </form>
-        </section>
-
-        <section class="card">
-            <h2>Reserved &amp; Active Dealer Coupons</h2>
-            <p style="color:var(--text-muted); font-size:13px; margin-top:-6px">20 unique codes are pre-seeded inactive. Assign dealer details and tick <strong>Active</strong> as each dealer is appointed.</p>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                    <tr><th>Code</th><th>Dealer Name</th><th>Phone</th><th>% Off</th><th>Min Order</th><th>Valid Until</th><th>Uses</th><th>Active</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="c : ${coupons}">
-                        <form th:action="@{'/admin/coupons/' + ${c.id}}" method="post">
-                            <td><strong th:text="${c.code}"></strong></td>
-                            <td style="min-width:160px"><input type="text" name="dealerName" th:value="${c.dealerName}"/></td>
-                            <td style="min-width:120px"><input type="text" name="dealerPhone" th:value="${c.dealerPhone}" placeholder="+91..."/></td>
-                            <td style="width:82px"><input type="number" name="discountPercent" min="1" max="60" th:value="${c.discountPercent}"/></td>
-                            <td style="width:95px"><input type="number" name="minOrderAmount" min="0" th:value="${c.minOrderAmount}"/></td>
-                            <td style="width:140px"><input type="date" name="validUntil" th:value="${c.validUntil}"/></td>
-                            <td th:text="${c.usageCount} + (${c.maxUses != null} ? '/' + ${c.maxUses} : '')"></td>
-                            <td>
-                                <label class="checkbox-row">
-                                    <input type="checkbox" name="active" value="true" th:checked="${c.active}"/>
-                                    <span class="badge" th:classappend="${c.active} ? 'badge-ok' : 'badge-warn'" th:text="${c.active} ? 'On' : 'Off'"></span>
-                                </label>
-                            </td>
-                            <td><button type="submit" class="btn btn-primary btn-sm">Save</button></td>
-                        </form>
-                    </tr>
-                    </tbody>
-                </table>
+        <details class="card" id="new-record">
+          <summary>Add a dealer coupon</summary>
+          <form
+            th:action="@{/admin/coupons/create}"
+            method="post"
+            class="form-grid"
+            style="align-items: end"
+          >
+            <label class="field"
+              >Coupon Code
+              <input
+                type="text"
+                name="code"
+                required
+                placeholder="LBI-DEALER-21"
+            /></label>
+            <label class="field"
+              >Dealer Name
+              <input
+                type="text"
+                name="dealerName"
+                required
+                placeholder="Royal Menswear, Karnal"
+            /></label>
+            <label class="field"
+              >Discount %
+              <input
+                type="number"
+                name="discountPercent"
+                min="1"
+                max="60"
+                value="10"
+                required
+            /></label>
+            <label class="field"
+              >Min Order (₹)
+              <input type="number" name="minOrderAmount" min="0" value="0"
+            /></label>
+            <label class="checkbox-row" style="padding-bottom: 10px"
+              ><input type="checkbox" name="active" value="true" /> Activate
+              now</label
+            >
+            <div>
+              <button type="submit" class="btn btn-primary" style="width: 100%">
+                Create Coupon
+              </button>
             </div>
+          </form>
+        </details>
+
+        <section class="card">
+          <h2>Dealer coupon directory</h2>
+          <p
+            style="color: var(--text-muted); font-size: 13px; margin-top: -6px"
+          >
+            20 unique codes are pre-seeded inactive. Assign dealer details and
+            tick <strong>Active</strong> as each dealer is appointed.
+          </p>
+          <div class="table-wrap">
+            <table class="mobile-records">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Dealer Name</th>
+                  <th>Phone</th>
+                  <th>% Off</th>
+                  <th>Min Order</th>
+                  <th>Valid Until</th>
+                  <th>Uses</th>
+                  <th>Active</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="c : ${coupons}">
+                  <td>
+                    <form
+                      th:id="'coupon-' + ${c.id}"
+                      th:action="@{'/admin/coupons/' + ${c.id}}"
+                      method="post"
+                    ></form>
+                    <strong th:text="${c.code}"></strong>
+                  </td>
+                  <td style="min-width: 160px">
+                    <input
+                      th:attr="form=${'coupon-' + c.id}"
+                      type="text"
+                      name="dealerName"
+                      aria-label="Dealer name"
+                      th:value="${c.dealerName}"
+                    />
+                  </td>
+                  <td style="min-width: 120px">
+                    <input
+                      th:attr="form=${'coupon-' + c.id}"
+                      type="text"
+                      name="dealerPhone"
+                      aria-label="Dealer phone"
+                      th:value="${c.dealerPhone}"
+                      placeholder="+91..."
+                    />
+                  </td>
+                  <td style="width: 82px">
+                    <input
+                      th:attr="form=${'coupon-' + c.id}"
+                      type="number"
+                      name="discountPercent"
+                      aria-label="Discount percent"
+                      min="1"
+                      max="60"
+                      th:value="${c.discountPercent}"
+                    />
+                  </td>
+                  <td style="width: 95px">
+                    <input
+                      th:attr="form=${'coupon-' + c.id}"
+                      type="number"
+                      name="minOrderAmount"
+                      aria-label="Minimum order in rupees"
+                      min="0"
+                      th:value="${c.minOrderAmount}"
+                    />
+                  </td>
+                  <td style="width: 140px">
+                    <input
+                      th:attr="form=${'coupon-' + c.id}"
+                      type="date"
+                      name="validUntil"
+                      aria-label="Valid until"
+                      th:value="${c.validUntil}"
+                    />
+                  </td>
+                  <td
+                    th:text="${c.usageCount} + (${c.maxUses != null} ? '/' + ${c.maxUses} : '')"
+                  ></td>
+                  <td>
+                    <label class="checkbox-row">
+                      <input
+                        th:attr="form=${'coupon-' + c.id}"
+                        type="checkbox"
+                        name="active"
+                        aria-label="Coupon active"
+                        value="true"
+                        th:checked="${c.active}"
+                      />
+                      <span
+                        class="badge"
+                        th:classappend="${c.active} ? 'badge-ok' : 'badge-warn'"
+                        th:text="${c.active} ? 'On' : 'Off'"
+                      ></span>
+                    </label>
+                  </td>
+                  <td>
+                    <button
+                      th:attr="form=${'coupon-' + c.id}"
+                      type="submit"
+                      class="btn btn-primary btn-sm"
+                    >
+                      Save
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
-    </main>
-</div>
-</body>
+      </main>
+    </div>
+  </body>
 </html>

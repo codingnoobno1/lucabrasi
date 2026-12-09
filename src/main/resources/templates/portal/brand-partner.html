@@ -1,130 +1,269 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Brand Partner Portal | Luca Brasi International</title>
-    <link rel="stylesheet" th:href="@{/admin/admin.css}"/>
-</head>
-<body>
-<div class="shell">
-    <aside class="sidebar">
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
         <div class="brand">
-            <img th:src="@{/admin/luca-brasi-monogram.svg}" alt="Luca Brasi"/>
-            <div>
-                <strong>Luca Brasi</strong>
-                <small>Brand Partner Portal</small>
-            </div>
+          <img th:src="@{/admin/luca-brasi-monogram.svg}" alt="Luca Brasi" />
+          <div>
+            <strong>Luca Brasi</strong>
+            <small>Brand Partner Portal</small>
+          </div>
         </div>
-        <nav class="nav">
-            <a th:href="@{/brand-partner}" class="active">Partner Dashboard</a>
-            <a th:if="${isAdminPreview}" th:href="@{/admin}">← Back to Main Admin</a>
+        <nav class="nav" aria-label="Partner navigation">
+          <a href="#assigned-orders" class="active">Assigned orders</a
+          ><a href="#partner-coverage">My coverage &amp; earnings</a
+          ><a href="#partner-requests">Requests &amp; policies</a>
+          <a th:if="${isAdminPreview}" th:href="@{/admin}"
+            >← Back to Main Admin</a
+          >
         </nav>
         <div class="sidebar-foot">
-            <a class="btn btn-sm" th:href="${storefrontUrl}" target="_blank" rel="noopener">View Storefront ↗</a>
-            <form th:action="@{/admin/logout}" method="post">
-                <button type="submit" class="btn btn-danger btn-sm" style="width:100%">Sign Out</button>
-            </form>
+          <span class="account-label" th:text="${userEmail}"></span>
+          <a
+            class="btn btn-sm"
+            th:href="${storefrontUrl}"
+            target="_blank"
+            rel="noopener"
+            >View Storefront ↗</a
+          >
+          <form th:action="@{/admin/logout}" method="post">
+            <button
+              type="submit"
+              class="btn btn-danger btn-sm"
+              style="width: 100%"
+            >
+              Sign Out
+            </button>
+          </form>
         </div>
-    </aside>
+      </aside>
 
-    <main class="main">
+      <main class="main">
         <div class="topbar">
-            <div>
-                <span class="kicker">Authorised Luca Brasi Brand Partner Web Portal</span>
-                <h1 th:text="${partner != null} ? ${partner.businessName} + ' (' + ${partner.partnerCode} + ')' : 'Brand Partner Portal (Admin Preview)'">Brand Partner Portal</h1>
-            </div>
-            <span class="badge badge-gold" th:if="${partner != null}" th:text="${partner.tier} + ' · ' + ${partner.commissionPercent} + '% Commission'"></span>
+          <div>
+            <span class="kicker">Brand partner / My workspace</span>
+            <h1
+              th:text="${partner != null} ? ${partner.businessName} + ' (' + ${partner.partnerCode} + ')' : 'Brand Partner Portal (Admin Preview)'"
+            >
+              Brand Partner Portal
+            </h1>
+          </div>
+          <span
+            class="badge badge-gold"
+            th:if="${partner != null}"
+            th:text="${partner.tier} + ' · ' + ${partner.commissionPercent} + '% Commission'"
+          ></span>
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
 
-        <section class="kpi-grid" th:if="${metrics != null}">
-            <div class="kpi gold">
-                <span>Assigned Order Volume</span>
-                <strong th:text="'₹' + ${metrics.assignedValueRupees}">₹0</strong>
-                <small th:text="${metrics.assignedOrdersCount} + ' orders routed to your hub'"></small>
-            </div>
-            <div class="kpi">
-                <span>Est. Partner Commission</span>
-                <strong th:text="'₹' + ${metrics.estimatedCommissionRupees}">₹0</strong>
-                <small th:text="'At ' + ${partner.commissionPercent} + '% tier rate'"></small>
-            </div>
-            <div class="kpi">
-                <span>Dealer Coupon Uses</span>
-                <strong th:text="${metrics.couponUses}">0</strong>
-                <small th:text="'Code: ' + (${partner.couponCode ?: 'Unassigned'})"></small>
-            </div>
-            <div class="kpi">
-                <span>Serviceable PIN Zones</span>
-                <strong th:text="${partner.city}">City</strong>
-                <small th:text="${partner.serviceablePincodes ?: partner.pincode ?: 'Configured by HQ'}"></small>
-            </div>
+        <section
+          class="kpi-grid four"
+          th:if="${metrics != null}"
+          id="partner-coverage"
+        >
+          <div class="kpi gold">
+            <span>Assigned Order Volume</span>
+            <strong th:text="'₹' + ${metrics.assignedValueRupees}">₹0</strong>
+            <small
+              th:text="${metrics.assignedOrdersCount} + ' orders routed to your hub'"
+            ></small>
+          </div>
+          <div class="kpi">
+            <span>Estimated commission</span>
+            <strong th:text="'₹' + ${metrics.estimatedCommissionRupees}"
+              >₹0</strong
+            >
+            <small
+              th:text="'At ' + ${partner.commissionPercent} + '% · Not a settlement statement'"
+            ></small>
+          </div>
+          <div class="kpi">
+            <span>Dealer Coupon Uses</span>
+            <strong th:text="${metrics.couponUses}">0</strong>
+            <small
+              th:text="'Code: ' + (${partner.couponCode ?: 'Unassigned'})"
+            ></small>
+          </div>
+          <div class="kpi">
+            <span>Serviceable PIN Zones</span>
+            <strong th:text="${partner.city}">City</strong>
+            <small
+              th:text="${partner.serviceablePincodes ?: partner.pincode ?: 'Configured by HQ'}"
+            ></small>
+          </div>
         </section>
 
         <section class="card">
-            <h2>Orders Assigned to Your Partner Hub (<span th:text="${#lists.size(orders)}"></span>)</h2>
-            <div class="table-wrap" th:if="${!#lists.isEmpty(orders)}">
-                <table>
-                    <thead><tr><th>Order</th><th>Customer &amp; PIN</th><th>Total</th><th>Fulfillment</th><th>Delivery Rider</th><th>Hub Actions</th></tr></thead>
-                    <tbody>
-                    <tr th:each="o : ${orders}">
-                        <td><strong th:text="${o.orderCode}"></strong></td>
-                        <td><span th:text="${o.customerName}"></span><br/><small style="color:var(--text-muted)" th:text="${o.city} + ' - ' + ${o.pincode}"></small></td>
-                        <td><strong th:text="'₹' + ${o.totalRupees}"></strong></td>
-                        <td><span class="badge badge-gold" th:text="${o.fulfillmentStatus}"></span></td>
-                        <td th:text="${o.deliveryStatus}"></td>
-                        <td style="white-space:nowrap">
-                            <form th:action="@{'/brand-partner/orders/' + ${o.id} + '/action'}" method="post" class="inline-form">
-                                <button type="submit" name="action" value="ACCEPT_HUB" class="btn btn-primary btn-sm">Accept &amp; QC</button>
-                                <button type="submit" name="action" value="MARK_PACKED" class="btn btn-sm">Ready for Pickup</button>
-                            </form>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-            <p th:if="${#lists.isEmpty(orders)}" style="color:var(--text-muted)">No customer orders are routed to your hub yet.</p>
+          <h2 id="assigned-orders">
+            Orders assigned to your hub (<span
+              th:text="${#lists.size(orders)}"
+            ></span
+            >)
+          </h2>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(orders)}">
+            <table class="mobile-records">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Customer &amp; PIN</th>
+                  <th>Total</th>
+                  <th>Fulfillment</th>
+                  <th>Delivery Rider</th>
+                  <th>Hub Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="o : ${orders}">
+                  <td><strong th:text="${o.orderCode}"></strong></td>
+                  <td>
+                    <span th:text="${o.customerName}"></span><br /><small
+                      style="color: var(--text-muted)"
+                      th:text="${o.city} + ' - ' + ${o.pincode}"
+                    ></small>
+                  </td>
+                  <td><strong th:text="'₹' + ${o.totalRupees}"></strong></td>
+                  <td>
+                    <span
+                      class="badge badge-gold"
+                      th:text="${o.fulfillmentStatus}"
+                    ></span>
+                  </td>
+                  <td th:text="${o.deliveryStatus}"></td>
+                  <td style="white-space: nowrap">
+                    <form
+                      th:action="@{'/brand-partner/orders/' + ${o.id} + '/action'}"
+                      method="post"
+                      class="inline-form"
+                    >
+                      <button
+                        type="submit"
+                        name="action"
+                        value="ACCEPT_HUB"
+                        class="btn btn-primary btn-sm"
+                      >
+                        Accept &amp; QC
+                      </button>
+                      <button
+                        type="submit"
+                        name="action"
+                        value="MARK_PACKED"
+                        class="btn btn-sm"
+                      >
+                        Ready for Pickup
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p th:if="${#lists.isEmpty(orders)}" style="color: var(--text-muted)">
+            No customer orders are routed to your hub yet.
+          </p>
         </section>
 
         <div class="grid-2">
-            <section class="card">
-                <h2>Submit Brand Collaboration Proposal</h2>
-                <form th:action="@{/brand-partner/collabs}" method="post" style="display:flex; flex-direction:column; gap:10px">
-                    <label class="field">Collaboration Type
-                        <select name="collabType">
-                            <option value="BRAND_PARTNERSHIP">BRAND_PARTNERSHIP</option>
-                            <option value="RETAIL_SHOWROOM">RETAIL_SHOWROOM</option>
-                            <option value="CORPORATE_GIFTING">CORPORATE_GIFTING</option>
-                            <option value="EVENT_SPONSORSHIP">EVENT_SPONSORSHIP</option>
-                        </select>
-                    </label>
-                    <label class="field">Proposed Budget / Volume <input type="text" name="proposedBudgetOrTier" placeholder="e.g. 50 Corporate Pairs / Festive Pop-up"/></label>
-                    <label class="field">Proposal Details <textarea name="proposalSummary" rows="3" required placeholder="Share collaboration details for Main Admin review"></textarea></label>
-                    <label class="field">Deck / Social Link (optional) <input type="url" name="portfolioUrl" placeholder="https://..."/></label>
-                    <div><button type="submit" class="btn btn-primary">Send Collab Request to HQ</button></div>
-                </form>
-            </section>
+          <details class="card" id="partner-requests">
+            <summary>Submit a collaboration request</summary>
+            <form
+              th:action="@{/brand-partner/collabs}"
+              method="post"
+              style="display: flex; flex-direction: column; gap: 10px"
+            >
+              <label class="field"
+                >Collaboration Type
+                <select name="collabType">
+                  <option value="BRAND_PARTNERSHIP">BRAND_PARTNERSHIP</option>
+                  <option value="RETAIL_SHOWROOM">RETAIL_SHOWROOM</option>
+                  <option value="CORPORATE_GIFTING">CORPORATE_GIFTING</option>
+                  <option value="EVENT_SPONSORSHIP">EVENT_SPONSORSHIP</option>
+                </select>
+              </label>
+              <label class="field"
+                >Proposed Budget / Volume
+                <input
+                  type="text"
+                  name="proposedBudgetOrTier"
+                  placeholder="e.g. 50 Corporate Pairs / Festive Pop-up"
+              /></label>
+              <label class="field"
+                >Proposal Details
+                <textarea
+                  name="proposalSummary"
+                  rows="3"
+                  required
+                  placeholder="Share collaboration details for Main Admin review"
+                ></textarea>
+              </label>
+              <label class="field"
+                >Deck / Social Link (optional)
+                <input type="url" name="portfolioUrl" placeholder="https://..."
+              /></label>
+              <div>
+                <button type="submit" class="btn btn-primary">
+                  Send Collab Request to HQ
+                </button>
+              </div>
+            </form>
+          </details>
 
-            <section class="card">
-                <h2>My Collab Proposals &amp; Refund Policies</h2>
-                <div th:if="${!#lists.isEmpty(myCollabs)}" style="margin-bottom:14px">
-                    <div th:each="c : ${myCollabs}" style="padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.08)">
-                        <code th:text="${c.requestCode}"></code> · <span class="badge badge-gold" th:text="${c.status}"></span>
-                        <p style="margin:4px 0 0; font-size:13px" th:text="${c.proposalSummary}"></p>
-                        <small th:if="${c.adminDecisionNote != null && !c.adminDecisionNote.isBlank()}" style="color:var(--gold-400)" th:text="'HQ Note: ' + ${c.adminDecisionNote}"></small>
-                    </div>
-                </div>
-                <h3 style="margin-top:10px">Active Luca Brasi Refund Policies</h3>
-                <ul style="padding-left:18px; font-size:13px; color:var(--text-muted)">
-                    <li th:each="p : ${activePolicies}" style="margin-bottom:6px">
-                        <strong style="color:#fff" th:text="${p.title}"></strong> —
-                        <span th:text="'Return ' + ${p.returnWindowDays} + 'd / Exchange ' + ${p.exchangeWindowDays} + 'd (' + ${p.refundMode} + ')'"></span>
-                    </li>
-                </ul>
-            </section>
+          <section class="card">
+            <h2>My Collab Proposals &amp; Refund Policies</h2>
+            <div
+              th:if="${!#lists.isEmpty(myCollabs)}"
+              style="margin-bottom: 14px"
+            >
+              <div
+                th:each="c : ${myCollabs}"
+                style="
+                  padding: 8px 0;
+                  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+                "
+              >
+                <code th:text="${c.requestCode}"></code> ·
+                <span class="badge badge-gold" th:text="${c.status}"></span>
+                <p
+                  style="margin: 4px 0 0; font-size: 13px"
+                  th:text="${c.proposalSummary}"
+                ></p>
+                <small
+                  th:if="${c.adminDecisionNote != null && !c.adminDecisionNote.isBlank()}"
+                  style="color: var(--gold-400)"
+                  th:text="'HQ Note: ' + ${c.adminDecisionNote}"
+                ></small>
+              </div>
+            </div>
+            <h3 style="margin-top: 10px">Active Luca Brasi Refund Policies</h3>
+            <ul
+              style="
+                padding-left: 18px;
+                font-size: 13px;
+                color: var(--text-muted);
+              "
+            >
+              <li th:each="p : ${activePolicies}" style="margin-bottom: 6px">
+                <strong
+                  style="color: var(--text-main)"
+                  th:text="${p.title}"
+                ></strong>
+                —
+                <span
+                  th:text="'Return ' + ${p.returnWindowDays} + 'd / Exchange ' + ${p.exchangeWindowDays} + 'd (' + ${p.refundMode} + ')'"
+                ></span>
+              </li>
+            </ul>
+          </section>
         </div>
-    </main>
-</div>
-</body>
+      </main>
+    </div>
+  </body>
 </html>

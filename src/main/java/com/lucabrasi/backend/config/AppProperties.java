@@ -13,6 +13,7 @@ public class AppProperties {
     private Media media = new Media();
     private Admin admin = new Admin();
     private Razorpay razorpay = new Razorpay();
+    private Paytm paytm = new Paytm();
 
     public List<String> getCorsOriginList() {
         return Arrays.stream(corsOrigins.split(","))
@@ -33,6 +34,44 @@ public class AppProperties {
     public void setAdmin(Admin admin) { this.admin = admin; }
     public Razorpay getRazorpay() { return razorpay; }
     public void setRazorpay(Razorpay razorpay) { this.razorpay = razorpay; }
+    public Paytm getPaytm() { return paytm; }
+    public void setPaytm(Paytm paytm) { this.paytm = paytm; }
+
+    public static class Paytm {
+        public enum Environment { STAGING, PRODUCTION }
+        private boolean enabled;
+        private Environment environment = Environment.STAGING;
+        private String merchantId = "";
+        private String merchantKey = "";
+        private String websiteName = "";
+
+        public boolean isConfigured() {
+            return enabled && merchantId != null && merchantId.matches("[A-Za-z0-9]{1,64}")
+                    && merchantKey != null && merchantKey.length() == 16;
+        }
+        public String checkoutBaseUrl() {
+            return environment == Environment.PRODUCTION
+                    ? "https://secure.paytmpayments.com" : "https://securestage.paytmpayments.com";
+        }
+        public String statusBaseUrl() {
+            return environment == Environment.PRODUCTION
+                    ? "https://securegw.paytmpayments.in" : "https://securegw-stage.paytmpayments.in";
+        }
+        public String resolvedWebsiteName() {
+            return websiteName == null || websiteName.isBlank()
+                    ? (environment == Environment.PRODUCTION ? "DEFAULT" : "WEBSTAGING") : websiteName;
+        }
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public Environment getEnvironment() { return environment; }
+        public void setEnvironment(Environment environment) { this.environment = environment; }
+        public String getMerchantId() { return merchantId; }
+        public void setMerchantId(String merchantId) { this.merchantId = merchantId; }
+        public String getMerchantKey() { return merchantKey; }
+        public void setMerchantKey(String merchantKey) { this.merchantKey = merchantKey; }
+        public String getWebsiteName() { return websiteName; }
+        public void setWebsiteName(String websiteName) { this.websiteName = websiteName; }
+    }
 
     public static class Media {
         private String provider = "local";

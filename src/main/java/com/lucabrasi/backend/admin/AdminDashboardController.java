@@ -3,6 +3,8 @@ package com.lucabrasi.backend.admin;
 import com.lucabrasi.backend.config.AppProperties;
 import com.lucabrasi.backend.repository.*;
 import com.lucabrasi.backend.service.StoreSettingsService;
+import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,11 +59,22 @@ public class AdminDashboardController {
     @GetMapping({"", "/"})
     public String dashboard(Model model) {
         long revenueRupees = orderRepository.sumPaidRevenuePaise() / 100L;
+        var stageCounts = orderRepository.countFulfillmentStages().stream().collect(Collectors.toMap(
+                CustomerOrderRepository.FulfillmentCount::getStatus, CustomerOrderRepository.FulfillmentCount::getTotal));
+        var stages = List.of(
+                new FulfillmentStage("CONFIRMED", "Confirmed", stageCounts.getOrDefault("CONFIRMED", 0L)),
+                new FulfillmentStage("QUALITY_CHECKED", "Quality checked", stageCounts.getOrDefault("QUALITY_CHECKED", 0L)),
+                new FulfillmentStage("PACKED", "Packed", stageCounts.getOrDefault("PACKED", 0L)),
+                new FulfillmentStage("SHIPPED", "Shipped", stageCounts.getOrDefault("SHIPPED", 0L)),
+                new FulfillmentStage("IN_TRANSIT", "In transit", stageCounts.getOrDefault("IN_TRANSIT", 0L)),
+                new FulfillmentStage("DELIVERED", "Delivered", stageCounts.getOrDefault("DELIVERED", 0L)));
         model.addAttribute("activePage", "dashboard");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
         model.addAttribute("settings", settingsService.get());
         model.addAttribute("revenueRupees", revenueRupees);
         model.addAttribute("totalOrders", orderRepository.count());
+        model.addAttribute("readyOrders", stageCounts.getOrDefault("PACKED", 0L));
+        model.addAttribute("fulfillmentStages", stages);
         model.addAttribute("paidOrders", orderRepository.countByPaymentStatus("PAID"));
         model.addAttribute("pendingAcceptanceOrders", orderRepository.countByAcceptanceStatus("PENDING_ACCEPTANCE"));
         model.addAttribute("totalProducts", productRepository.count());
@@ -76,6 +89,9 @@ public class AdminDashboardController {
         model.addAttribute("recentOrders", orderRepository.findTop8ByOrderByCreatedAtDesc());
         model.addAttribute("lowStockProducts", productRepository.findByStockQuantityLessThanEqualOrderByStockQuantityAsc(15));
         model.addAttribute("razorpayConfigured", properties.getRazorpay().isConfigured());
+        model.addAttribute("paymentConfigured", properties.getRazorpay().isConfigured() || properties.getPaytm().isConfigured());
         return "admin/dashboard";
     }
+
+    public record FulfillmentStage(String status, String label, long count) { }
 }

@@ -37,6 +37,25 @@ public class ReviewService {
         return reviewRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(Math.max(0, page), 25));
     }
 
+    @Transactional(readOnly = true)
+    public Page<ProductReview> searchForAdmin(int page, String query, String visibility) {
+        String text = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        return reviewRepository.findAll((root, cq, cb) -> {
+            var predicate = cb.conjunction();
+            if (!text.isEmpty()) {
+                predicate = cb.and(predicate, cb.or(
+                        cb.gt(cb.locate(cb.lower(root.get("reviewerName")), text), 0),
+                        cb.gt(cb.locate(cb.lower(root.get("title")), text), 0),
+                        cb.gt(cb.locate(cb.lower(root.get("comment")), text), 0),
+                        cb.gt(cb.locate(cb.lower(root.get("product").get("name")), text), 0)));
+            }
+            if ("PUBLISHED".equals(visibility)) predicate = cb.and(predicate, cb.isTrue(root.get("approved")));
+            if ("HIDDEN".equals(visibility)) predicate = cb.and(predicate, cb.isFalse(root.get("approved")));
+            return predicate;
+        }, PageRequest.of(Math.max(0, page), 25,
+                org.springframework.data.domain.Sort.by("createdAt", "id").descending()));
+    }
+
     @Transactional
     public ProductReview submitReview(String slug, StorefrontDtos.CreateReviewRequest req) {
         Product product = productRepository.findBySlugIgnoreCase(slug)
