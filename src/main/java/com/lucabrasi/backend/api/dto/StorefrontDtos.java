@@ -127,7 +127,8 @@ public final class StorefrontDtos {
             String paymentMethod,
             String couponCode,
             @Size(max = 80) String idempotencyKey,
-            @NotEmpty @Valid List<OrderItemRequest> items
+            @NotEmpty @Valid List<OrderItemRequest> items,
+            @Pattern(regexp = "RAZORPAY|PAYTM") String paymentProvider
     ) {}
 
     public record CreateOrderResponse(
@@ -142,7 +143,10 @@ public final class StorefrontDtos {
             long deliveryRupees,
             long totalRupees,
             String couponCode,
-            String message
+            String message,
+            String paymentProvider,
+            String paymentStatus,
+            com.lucabrasi.backend.payments.PaymentDtos.PaytmCheckout paytm
     ) {}
 
     public record VerifyPaymentRequest(

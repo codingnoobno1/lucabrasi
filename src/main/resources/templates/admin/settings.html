@@ -331,6 +331,13 @@
             ></strong>
           </p>
           <p style="margin: 4px 0">
+            Paytm gateway:
+            <strong
+              th:text="${paytmConfigured} ? 'CONFIGURED' : 'DISABLED / NOT CONFIGURED'"
+            ></strong>
+            <span th:text="' · ' + ${paytmEnvironment}"></span>
+          </p>
+          <p style="margin: 4px 0">
             Razorpay Payment Gateway:
             <strong
               th:text="${razorpayConfigured} ? 'CONFIGURED' : 'NOT CONFIGURED (set RAZORPAY_KEY_ID &amp; RAZORPAY_KEY_SECRET in VM .env)'"

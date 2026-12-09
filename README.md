@@ -15,6 +15,8 @@ Spring Boot 3.4 (Java 21) commerce backend, **PostgreSQL 16** database (Flyway-m
 
 For the redesigned operations workspace, supported integrations and desktop/mobile preview checks, see [Admin UI v2](docs/ADMIN_UI_V2.md).
 
+For Razorpay/Paytm SDK configuration, signed callbacks and the browser checkout module, see [Payment SDKs](docs/PAYMENT_SDKS.md).
+
 ```bash
 # 1. Start local PostgreSQL 16
 docker compose -f deploy/docker-compose.local.yml up -d

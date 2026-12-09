@@ -285,11 +285,11 @@
               th:text="${order.shippingAddress} + ', ' + ${order.city} + ', ' + ${order.state} + ' - ' + ${order.pincode}"
             ></p>
             <p>
-              Razorpay Order:
-              <code th:text="${order.razorpayOrderId ?: 'Not initiated'}"></code
+              <strong th:text="${order.paymentProvider}"></strong> order:
+              <code th:text="${order.providerOrderId ?: 'Not initiated'}"></code
               ><br />
-              Razorpay Payment:
-              <code th:text="${order.razorpayPaymentId ?: 'Pending'}"></code>
+              Payment reference:
+              <code th:text="${order.providerPaymentId ?: 'Pending'}"></code>
             </p>
           </section>
 

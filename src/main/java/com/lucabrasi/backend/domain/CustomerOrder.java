@@ -73,6 +73,13 @@ public class CustomerOrder {
     @Column(name = "razorpay_payment_id", length = 80)
     private String razorpayPaymentId;
 
+    @Column(name = "payment_provider", nullable = false, length = 16)
+    private String paymentProvider = "RAZORPAY";
+    @Column(name = "provider_order_id", length = 80)
+    private String providerOrderId;
+    @Column(name = "provider_payment_id", length = 80)
+    private String providerPaymentId;
+
     @Column(name = "courier_name", length = 100)
     private String courierName;
 
@@ -183,6 +190,12 @@ public class CustomerOrder {
     public void setRazorpayOrderId(String razorpayOrderId) { this.razorpayOrderId = razorpayOrderId; }
     public String getRazorpayPaymentId() { return razorpayPaymentId; }
     public void setRazorpayPaymentId(String razorpayPaymentId) { this.razorpayPaymentId = razorpayPaymentId; }
+    public String getPaymentProvider() { return paymentProvider; }
+    public void setPaymentProvider(String paymentProvider) { this.paymentProvider = paymentProvider; }
+    public String getProviderOrderId() { return "RAZORPAY".equals(paymentProvider) ? razorpayOrderId : providerOrderId; }
+    public void setProviderOrderId(String providerOrderId) { this.providerOrderId = providerOrderId; }
+    public String getProviderPaymentId() { return "RAZORPAY".equals(paymentProvider) ? razorpayPaymentId : providerPaymentId; }
+    public void setProviderPaymentId(String providerPaymentId) { this.providerPaymentId = providerPaymentId; }
     public String getCourierName() { return courierName; }
     public void setCourierName(String courierName) { this.courierName = courierName; }
     public String getTrackingNumber() { return trackingNumber; }

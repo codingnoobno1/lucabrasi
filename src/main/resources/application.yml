@@ -93,3 +93,9 @@ app:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  paytm:
+    enabled: ${PAYTM_ENABLED:false}
+    environment: ${PAYTM_ENVIRONMENT:STAGING}
+    merchant-id: ${PAYTM_MERCHANT_ID:}
+    merchant-key: ${PAYTM_MERCHANT_KEY:}
+    website-name: ${PAYTM_WEBSITE_NAME:}
