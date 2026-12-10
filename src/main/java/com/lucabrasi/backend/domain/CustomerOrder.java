@@ -13,6 +13,12 @@ public class CustomerOrder {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "customer_account_id")
+    private Long customerAccountId;
+
+    public Long getCustomerAccountId() { return customerAccountId; }
+    public void setCustomerAccountId(Long customerAccountId) { this.customerAccountId = customerAccountId; }
+
     @Column(name = "order_code", nullable = false, unique = true, length = 40)
     private String orderCode;
 

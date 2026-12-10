@@ -67,6 +67,16 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  customer-auth:
+    enabled: ${CUSTOMER_AUTH_ENABLED:false}
+    secure-cookie: ${SESSION_COOKIE_SECURE:true}
+    otp-secret: ${CUSTOMER_OTP_SECRET:}
+    smtp-host: ${SMTP_HOST:smtp.azurecomm.net}
+    smtp-port: ${SMTP_PORT:587}
+    smtp-username: ${SMTP_USERNAME:}
+    smtp-password: ${SMTP_PASSWORD:}
+    from-address: ${MAIL_FROM_ADDRESS:}
+    max-emails-per-hour: ${CUSTOMER_MAX_EMAILS_PER_HOUR:10}
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}
   storefront-url: ${APP_STOREFRONT_URL:http://localhost:3000}
   cors-origins: ${APP_CORS_ORIGINS:http://localhost:3000}

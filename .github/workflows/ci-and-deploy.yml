@@ -56,6 +56,35 @@ jobs:
       - name: Verify browser payment SDK callbacks require server confirmation
         run: node --test tools/payment-sdk.test.mjs
 
+  customer-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sa
+          POSTGRES_PASSWORD: customer-ci-only
+          POSTGRES_DB: customer_account_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sa -d customer_account_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CUSTOMER_TEST_DB_URL: jdbc:postgresql://localhost:5432/customer_account_ci
+      CUSTOMER_TEST_DB_DRIVER: org.postgresql.Driver
+      CUSTOMER_TEST_DB_PASSWORD: customer-ci-only
+      CUSTOMER_TEST_DIALECT: org.hibernate.dialect.PostgreSQLDialect
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Verify migration, OTP concurrency and account isolation on PostgreSQL 16
+        run: mvn -B -Dtest=CustomerAccountIntegrationTest test
+
   terraform-validate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -90,7 +119,7 @@ jobs:
           done
 
   build-and-publish:
-    needs: [test-and-package, terraform-validate, shell-lint]
+    needs: [test-and-package, customer-postgres, terraform-validate, shell-lint]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25

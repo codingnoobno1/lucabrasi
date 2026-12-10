@@ -34,7 +34,7 @@
 
     # Never cache sensitive admin, partner portals, checkout, order, or payment responses at CDN or browser layer
     @no_cache {
-        path /admin /admin/* /brand-partner /brand-partner/* /delivery-partner /delivery-partner/* /checkout /checkout/* /api/v1/orders* /api/v1/payments* /api/v1/coupons* /api/v1/enquiries* /api/v1/collabs*
+        path /admin /admin/* /brand-partner /brand-partner/* /delivery-partner /delivery-partner/* /checkout /checkout/* /account /account/* /api/v1/customer* /api/v1/orders* /api/v1/payments* /api/v1/coupons* /api/v1/enquiries* /api/v1/collabs*
     }
     header @no_cache Cache-Control "no-store, no-cache, must-revalidate, private"
 

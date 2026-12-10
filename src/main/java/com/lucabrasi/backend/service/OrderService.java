@@ -67,6 +67,11 @@ public class OrderService {
 
     @Transactional
     public StorefrontDtos.CreateOrderResponse createOrder(StorefrontDtos.CreateOrderRequest req) {
+        return createOrder(req, null);
+    }
+
+    @Transactional
+    public StorefrontDtos.CreateOrderResponse createOrder(StorefrontDtos.CreateOrderRequest req, Long customerAccountId) {
         String provider = req.paymentProvider() == null ? "RAZORPAY" : req.paymentProvider();
         if (!List.of("RAZORPAY", "PAYTM").contains(provider)) throw new IllegalArgumentException("Unsupported payment provider.");
         if (req.items() == null || req.items().isEmpty()) {
@@ -78,7 +83,8 @@ public class OrderService {
             var existing = orderRepository.findByIdempotencyKey(req.idempotencyKey().trim());
             if (existing.isPresent()) {
                 CustomerOrder prev = existing.get();
-                if (!provider.equals(prev.getPaymentProvider())
+                if (!java.util.Objects.equals(customerAccountId, prev.getCustomerAccountId())
+                        || !provider.equals(prev.getPaymentProvider())
                         || !req.customerEmail().trim().equalsIgnoreCase(prev.getCustomerEmail())
                         || !req.customerPhone().trim().equals(prev.getCustomerPhone())) {
                     throw new IllegalArgumentException("Idempotency key does not match this checkout.");
@@ -92,6 +98,7 @@ public class OrderService {
         if ("PAYTM".equals(provider) && !paytmGatewayService.isConfigured()) throw new IllegalStateException("PAYMENT_NOT_CONFIGURED");
         StoreSettings settings = settingsService.get();
         CustomerOrder order = new CustomerOrder();
+        order.setCustomerAccountId(customerAccountId);
         order.setOrderCode("LBI-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT));
         if (req.idempotencyKey() != null && !req.idempotencyKey().isBlank()) {
             order.setIdempotencyKey(req.idempotencyKey().trim());
