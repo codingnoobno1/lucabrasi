@@ -38,7 +38,7 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(properties.getCorsOriginList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Requested-With"));
+        config.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Requested-With", "X-XSRF-TOKEN"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 
@@ -46,6 +46,38 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/api/**", config);
         source.registerCorsConfiguration("/media/**", config);
         return source;
+    }
+
+    @Bean
+    @Order(0)
+    public SecurityFilterChain customerSecurityFilterChain(HttpSecurity http,
+            com.lucabrasi.backend.customer.CustomerAccountService accounts,
+            com.lucabrasi.backend.customer.CustomerAuthProperties customerProperties) throws Exception {
+        var csrfRepository = new org.springframework.security.web.csrf.CookieCsrfTokenRepository();
+        csrfRepository.setCookieName("LBI-CUSTOMER-XSRF");
+        csrfRepository.setCookieCustomizer(cookie -> cookie.path("/api/v1/customer").httpOnly(true)
+                .secure(customerProperties.isSecureCookie()).sameSite("Lax"));
+        http.securityMatcher("/api/v1/customer/**")
+            .cors(Customizer.withDefaults())
+            .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository)
+                .csrfTokenRequestHandler(new org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler()))
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .requestCache(cache -> cache.disable())
+            .addFilterBefore(new com.lucabrasi.backend.customer.CustomerSessionFilter(accounts), UsernamePasswordAuthenticationFilter.class)
+            .headers(headers -> headers.cacheControl(Customizer.withDefaults()).frameOptions(frame -> frame.deny()))
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint((request,response,exception) -> {
+                    response.setStatus(401); response.setContentType("application/json");
+                    response.getWriter().write("{\"error\":\"Sign in to access your account.\"}");
+                })
+                .accessDeniedHandler((request,response,exception) -> {
+                    response.setStatus(403); response.setContentType("application/json");
+                    response.getWriter().write("{\"error\":\"Security check failed. Refresh and try again.\"}");
+                }))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/v1/customer/config", "/api/v1/customer/csrf", "/api/v1/customer/code", "/api/v1/customer/verify").permitAll()
+                .anyRequest().hasRole("CUSTOMER"));
+        return http.build();
     }
 
     @Bean

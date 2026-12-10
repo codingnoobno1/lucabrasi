@@ -1,0 +1,49 @@
+package com.lucabrasi.backend.customer;
+
+import java.nio.charset.StandardCharsets;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Service;
+
+@Service
+public class CustomerMailService {
+    private final CustomerAuthProperties properties;
+    public CustomerMailService(CustomerAuthProperties properties) { this.properties = properties; }
+    public void sendCode(String email, String code) {
+        JavaMailSenderImpl sender = new JavaMailSenderImpl();
+        sender.setHost(properties.getSmtpHost());
+        sender.setPort(properties.getSmtpPort());
+        sender.setUsername(properties.getSmtpUsername());
+        sender.setPassword(properties.getSmtpPassword());
+        var options = sender.getJavaMailProperties();
+        options.setProperty("mail.smtp.auth", "true");
+        options.setProperty("mail.smtp.starttls.enable", "true");
+        options.setProperty("mail.smtp.starttls.required", "true");
+        options.setProperty("mail.smtp.ssl.checkserveridentity", "true");
+        options.setProperty("mail.smtp.connectiontimeout", "5000");
+        options.setProperty("mail.smtp.timeout", "5000");
+        options.setProperty("mail.smtp.writetimeout", "5000");
+        try {
+            var mail = sender.createMimeMessage();
+            var helper = new MimeMessageHelper(mail, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(properties.getFromAddress(), "Luca Brasi International");
+            helper.setTo(email);
+            helper.setSubject("Verify your Luca Brasi account");
+            helper.setText("Your Luca Brasi verification code is " + code
+                    + ". It expires in 10 minutes. Do not share this code. If you did not request it, ignore this email.",
+                    "<div style='font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:32px;color:#142d50'>"
+                    + "<p style='letter-spacing:2px'>LUCA BRASI INTERNATIONAL</p><h1>Verify your email</h1>"
+                    + "<p>Use this code to create your account or sign in:</p>"
+                    + "<p style='font-size:32px;letter-spacing:8px;font-weight:bold'>" + code + "</p>"
+                    + "<p>This code expires in 10 minutes and can be used once.</p>"
+                    + "<p>Never share your code. We will not ask for it by phone or message.</p>"
+                    + "<p>If you did not request this, you can safely ignore this email.</p></div>");
+            sender.send(mail);
+        } catch (Exception ex) {
+            // SMTP errors can contain addresses or credentials; never return or log provider details.
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "Email could not be sent. Please try again later.");
+        }
+    }
+}

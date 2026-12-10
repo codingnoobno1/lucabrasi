@@ -1,0 +1,76 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "emailServiceName": {
+      "type": "string",
+      "defaultValue": "email-lucabrasi-prod"
+    },
+    "communicationServiceName": {
+      "type": "string",
+      "defaultValue": "acs-lucabrasi-prod"
+    },
+    "smtpApplicationId": {
+      "type": "string"
+    },
+    "smtpUsername": {
+      "type": "string",
+      "defaultValue": "lucabrasi-customer-otp"
+    },
+    "dataLocation": {
+      "type": "string",
+      "defaultValue": "India"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Communication/emailServices",
+      "apiVersion": "2025-09-01",
+      "name": "[parameters('emailServiceName')]",
+      "location": "global",
+      "properties": {
+        "dataLocation": "[parameters('dataLocation')]"
+      }
+    },
+    {
+      "type": "Microsoft.Communication/emailServices/domains",
+      "apiVersion": "2025-09-01",
+      "name": "[concat(parameters('emailServiceName'), '/AzureManagedDomain')]",
+      "location": "global",
+      "dependsOn": [
+        "[resourceId('Microsoft.Communication/emailServices', parameters('emailServiceName'))]"
+      ],
+      "properties": {
+        "domainManagement": "AzureManaged"
+      }
+    },
+    {
+      "type": "Microsoft.Communication/communicationServices",
+      "apiVersion": "2025-09-01",
+      "name": "[parameters('communicationServiceName')]",
+      "location": "global",
+      "dependsOn": [
+        "[resourceId('Microsoft.Communication/emailServices/domains', parameters('emailServiceName'), 'AzureManagedDomain')]"
+      ],
+      "properties": {
+        "dataLocation": "[parameters('dataLocation')]",
+        "linkedDomains": [
+          "[resourceId('Microsoft.Communication/emailServices/domains', parameters('emailServiceName'), 'AzureManagedDomain')]"
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Communication/communicationServices/smtpUsernames",
+      "apiVersion": "2025-09-01",
+      "name": "[concat(parameters('communicationServiceName'), '/customer-otp')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Communication/communicationServices', parameters('communicationServiceName'))]"
+      ],
+      "properties": {
+        "entraApplicationId": "[parameters('smtpApplicationId')]",
+        "tenantId": "[subscription().tenantId]",
+        "username": "[parameters('smtpUsername')]"
+      }
+    }
+  ]
+}
