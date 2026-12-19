@@ -4,6 +4,7 @@ import com.lucabrasi.backend.domain.CustomerOrder;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
@@ -28,6 +29,14 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from CustomerOrder o where o.razorpayOrderId = :providerOrderId")
     Optional<CustomerOrder> findByRazorpayOrderIdForUpdate(@Param("providerOrderId") String providerOrderId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update CustomerOrder o set o.stockState = 'DEDUCTED' where o.id = :id and o.stockState = 'PENDING'")
+    int claimStockDeduction(@Param("id") Long id);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update CustomerOrder o set o.stockState = 'PENDING' where o.id = :id and o.stockState = 'DEDUCTED'")
+    int releaseStockDeduction(@Param("id") Long id);
 
     @Query("SELECT COALESCE(SUM(o.totalPaise), 0) FROM CustomerOrder o WHERE o.paymentStatus = 'PAID'")
     long sumPaidRevenuePaise();

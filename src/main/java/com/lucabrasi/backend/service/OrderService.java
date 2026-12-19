@@ -45,6 +45,7 @@ public class OrderService {
     private final RazorpayGatewayService razorpayGatewayService;
     private final PaytmGatewayService paytmGatewayService;
     private final ObjectMapper objectMapper;
+    private final StockService stockService;
 
     public OrderService(
             CustomerOrderRepository orderRepository,
@@ -54,7 +55,8 @@ public class OrderService {
             StoreSettingsService settingsService,
             RazorpayGatewayService razorpayGatewayService,
             PaytmGatewayService paytmGatewayService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            StockService stockService) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.paymentEventRepository = paymentEventRepository;
@@ -63,6 +65,7 @@ public class OrderService {
         this.razorpayGatewayService = razorpayGatewayService;
         this.paytmGatewayService = paytmGatewayService;
         this.objectMapper = objectMapper;
+        this.stockService = stockService;
     }
 
     @Transactional
@@ -117,6 +120,7 @@ public class OrderService {
         order.setFulfillmentStatus("CONFIRMED");
 
         long subtotalRupees = 0;
+        Map<Long, Integer> requested = new java.util.HashMap<>();
         for (StorefrontDtos.OrderItemRequest line : req.items()) {
             if (line.quantity() <= 0 || line.quantity() > 20) {
                 throw new IllegalArgumentException("Item quantity must be between 1 and 20.");
@@ -124,6 +128,12 @@ public class OrderService {
             Product product = productRepository.findBySlugIgnoreCase(line.productSlug())
                     .filter(p -> Boolean.TRUE.equals(p.getActive()))
                     .orElseThrow(() -> new IllegalArgumentException("Product unavailable: " + line.productSlug()));
+
+            int wanted = requested.merge(product.getId(), line.quantity(), Integer::sum);
+            if (wanted > product.getStockQuantity()) {
+                throw new IllegalArgumentException("Not enough stock for " + product.getName()
+                        + " (" + product.getStockQuantity() + " left).");
+            }
 
             OrderItem item = new OrderItem();
             item.setOrder(order);
@@ -224,6 +234,7 @@ public class OrderService {
             order.setProviderPaymentId(req.razorpayPaymentId());
             orderRepository.save(order);
             couponService.incrementUsage(order.getCouponCode());
+            stockService.sync(order);
         }
         return new StorefrontDtos.VerifyPaymentResponse(true, order.getOrderCode(), "PAID",
                 "Payment verified & order " + order.getOrderCode() + " confirmed.");
@@ -280,6 +291,7 @@ public class OrderService {
                         order.setProviderPaymentId(rzpPaymentId);
                         orderRepository.save(order);
                         couponService.incrementUsage(order.getCouponCode());
+                        stockService.sync(order);
                     }
                 });
             } else if ("payment.failed".equalsIgnoreCase(eventType) && !rzpOrderId.isBlank()) {
@@ -397,7 +409,9 @@ public class OrderService {
         order.setCourierName(courierName != null && !courierName.isBlank() ? courierName.trim() : null);
         order.setTrackingNumber(trackingNumber != null && !trackingNumber.isBlank() ? trackingNumber.trim() : null);
         order.setTrackingUrl(trackingUrl != null && !trackingUrl.isBlank() ? trackingUrl.trim() : null);
-        return orderRepository.save(order);
+        CustomerOrder saved = orderRepository.save(order);
+        stockService.sync(saved);
+        return saved;
     }
 
     private String digitsOnly(String input) {

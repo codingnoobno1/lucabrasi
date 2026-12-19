@@ -1,6 +1,8 @@
 package com.lucabrasi.backend.admin;
 
 import com.lucabrasi.backend.config.AppProperties;
+import com.lucabrasi.backend.customer.CustomerMailService;
+import com.lucabrasi.backend.domain.CustomerOrder;
 import com.lucabrasi.backend.service.OrderService;
 import com.lucabrasi.backend.service.PartnerOperationsService;
 import java.security.Principal;
@@ -22,14 +24,17 @@ public class AdminOrderController {
     private final OrderService orderService;
     private final PartnerOperationsService partnerOpsService;
     private final AppProperties properties;
+    private final CustomerMailService mail;
 
     public AdminOrderController(
             OrderService orderService,
             PartnerOperationsService partnerOpsService,
-            AppProperties properties) {
+            AppProperties properties,
+            CustomerMailService mail) {
         this.orderService = orderService;
         this.partnerOpsService = partnerOpsService;
         this.properties = properties;
+        this.mail = mail;
     }
 
     @GetMapping
@@ -88,14 +93,34 @@ public class AdminOrderController {
             Principal principal,
             RedirectAttributes ra) {
         try {
+            String previousCode = orderService.getOrder(id).getDeliveryOtp();
             var updated = partnerOpsService.assignPartnersToOrder(
                     id, brandPartnerId, deliveryPartnerId, principal != null ? principal.getName() : "admin");
-            String otpMsg = updated.getDeliveryOtp() != null ? " · Doorstep OTP: " + updated.getDeliveryOtp() : "";
+            String otpMsg = updated.getDeliveryOtp() != null && !updated.getDeliveryOtp().equals(previousCode)
+                    ? emailDeliveryCode(updated) : "";
             ra.addFlashAttribute("success", "Assigned partners to order " + updated.getOrderCode() + otpMsg);
         } catch (Exception ex) {
             ra.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/admin/orders/" + id;
+    }
+
+    @PostMapping("/{id}/delivery-code")
+    public String reissueDeliveryCode(@PathVariable Long id, RedirectAttributes ra) {
+        try {
+            var updated = partnerOpsService.reissueDeliveryCode(id);
+            ra.addFlashAttribute("success", "New delivery code for " + updated.getOrderCode() + emailDeliveryCode(updated));
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/orders/" + id;
+    }
+
+    /** Sent after the order is saved, so a mail failure never undoes the assignment. */
+    private String emailDeliveryCode(CustomerOrder order) {
+        return mail.sendDeliveryCode(order.getCustomerEmail(), order.getOrderCode(), order.getDeliveryOtp())
+                ? " · Delivery code emailed to the customer"
+                : " · Code not emailed. Give the customer this code: " + order.getDeliveryOtp();
     }
 
     @PostMapping("/{id}/update")

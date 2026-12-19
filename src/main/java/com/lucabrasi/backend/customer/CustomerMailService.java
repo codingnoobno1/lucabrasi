@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 public class CustomerMailService {
     private final CustomerAuthProperties properties;
     public CustomerMailService(CustomerAuthProperties properties) { this.properties = properties; }
-    public void sendCode(String email, String code) {
+    private JavaMailSenderImpl smtpSender() {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(properties.getSmtpHost());
         sender.setPort(properties.getSmtpPort());
@@ -23,6 +23,31 @@ public class CustomerMailService {
         options.setProperty("mail.smtp.connectiontimeout", "5000");
         options.setProperty("mail.smtp.timeout", "5000");
         options.setProperty("mail.smtp.writetimeout", "5000");
+        return sender;
+    }
+
+    /** Returns false, without throwing, when the code could not be emailed. */
+    public boolean sendDeliveryCode(String email, String orderCode, String code) {
+        if (properties.getSmtpUsername() == null || properties.getSmtpUsername().isBlank()
+                || properties.getFromAddress() == null || properties.getFromAddress().isBlank()) return false;
+        try {
+            JavaMailSenderImpl sender = smtpSender();
+            var mail = sender.createMimeMessage();
+            var helper = new MimeMessageHelper(mail, StandardCharsets.UTF_8.name());
+            helper.setFrom(properties.getFromAddress(), "Luca Brasi International");
+            helper.setTo(email);
+            helper.setSubject("Delivery code for order " + orderCode);
+            helper.setText("Your delivery code for order " + orderCode + " is " + code
+                    + ". Give it to the delivery partner only after you receive your parcel.");
+            sender.send(mail);
+            return true;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    public void sendCode(String email, String code) {
+        JavaMailSenderImpl sender = smtpSender();
         try {
             var mail = sender.createMimeMessage();
             var helper = new MimeMessageHelper(mail, true, StandardCharsets.UTF_8.name());
