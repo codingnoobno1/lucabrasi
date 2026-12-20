@@ -1,6 +1,6 @@
 # Customer accounts and Azure SMTP
 
-Customers create an account with their full name and email, then verify a six-digit email code. No account is created until verification succeeds. Returning customers sign in with another email code. Customer identities never grant staff or partner roles.
+Customers register with their name, phone, email, password and confirmation, delivery address, city, state, PIN and optional landmark, then verify a six-digit email code. No account is created until verification succeeds. Returning customers can sign in with their password or an email code. Customer identities never grant staff or partner roles. See [the current release report](CUSTOMER_ACCOUNTS_RELEASE.md) for deployed image tags and validation.
 
 ## Security and persistence
 
@@ -8,6 +8,7 @@ Customers create an account with their full name and email, then verify a six-di
 - Database row locks make simultaneous verification single-use. Rate-limit decisions commit before the OTP transaction, avoiding nested connection-pool exhaustion.
 - Sending limits are shared through PostgreSQL: six requests per email per hour, a 60-second resend delay, 30 per IP per hour, and a configurable global budget (currently 10 per hour, at least 12 seconds apart).
 - Verification attempts are limited to 120 per IP per hour. These are application protections in addition to Azure provider quotas.
+- Passwords use the existing password encoder. Signup requires matching confirmation, at least 12 characters and at most 72 UTF-8 bytes. Password login is limited to 20 attempts per email and 120 per IP per hour; invalid credentials use the same public error.
 - Session tokens contain 256 random bits. Only token digests are persisted. The browser receives a Secure, HttpOnly, SameSite=Lax, host-only cookie, with a seven-day expiry and at most five active sessions per account.
 - Customer API writes require CSRF tokens. Staff sessions and customer sessions are separate. Logout revokes the server session.
 - New signed-in purchases use a customer-specific, CSRF-protected order endpoint. Its email must match the verified account. Historical guest orders are not attached by an unverified email match.
@@ -38,10 +39,10 @@ The application fails startup if enabled with incomplete configuration. Disabled
 
 Back up PostgreSQL before rollout. V7 adds tables, an optional order ownership column and indexes; it does not rewrite guest ownership or payment records. Deploy the new backend before/with the storefront and sync docker-compose.vm.yml and Caddyfile. Health-check both services and confirm /api/v1/customer/config reports enabled.
 
-Application rollback can use the previous immutable image tags. Keep V7 in the database: it is additive and compatible with the older application. Do not run destructive down-migrations in production.
+Use only inventory-compatible immutable image tags when rolling back the current application; the deployment guard refuses older backends after inventory migration V12. Keep additive schemas through V13 in the database. Do not run destructive down-migrations in production.
 
 ## Verification
 
 CustomerAccountIntegrationTest covers activation, hashed secrets, replay, expiry, attempts, concurrency, CSRF cookie/header validation, logout, session expiry, staff isolation and customer order ownership. CI additionally runs it against PostgreSQL 16.
 
-tools/check-account.mjs in the storefront checks responsive layouts, validation, OTP errors, activation, session restoration and sign-out with all email writes mocked. A real inbox delivery and completed OTP flow should be checked by a user initiating registration; SMTP authentication alone does not prove inbox delivery.
+The current storefront harness, tools/check-customer-account.mjs, passed thirteen browser flows on the exact release images using PostgreSQL and a private STARTTLS SMTP sink. It covers registration, spaced code pastes, activation, password login, logout, first-time sign-in completion, saved profiles, checkout autofill and mobile layouts. Live checks were read-only. A real inbox delivery and completed OTP flow should be checked by a user initiating registration; an SMTP sink does not prove production inbox placement.
