@@ -6,6 +6,7 @@ import com.lucabrasi.backend.domain.PaymentEvent;
 import com.lucabrasi.backend.repository.CustomerOrderRepository;
 import com.lucabrasi.backend.repository.PaymentEventRepository;
 import com.lucabrasi.backend.service.CouponService;
+import com.lucabrasi.backend.service.StockService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.nio.charset.StandardCharsets;
@@ -23,14 +24,17 @@ public class PaytmSettlementService {
     private final CouponService coupons;
     private final EntityManager entityManager;
     private final ObjectMapper json;
+    private final StockService stock;
 
     public PaytmSettlementService(CustomerOrderRepository orders, PaymentEventRepository events,
-            CouponService coupons, EntityManager entityManager, ObjectMapper json) {
+            CouponService coupons, EntityManager entityManager, ObjectMapper json,
+            StockService stock) {
         this.orders = orders;
         this.events = events;
         this.coupons = coupons;
         this.entityManager = entityManager;
         this.json = json;
+        this.stock = stock;
     }
 
     @Transactional
@@ -55,6 +59,7 @@ public class PaytmSettlementService {
             order.setPaymentStatus("FAILED");
         }
         orders.save(order);
+        stock.sync(order);
         try {
             String material = status.orderId() + ":" + status.transactionId() + ":" + status.paymentStatus();
             String id = "paytm:" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

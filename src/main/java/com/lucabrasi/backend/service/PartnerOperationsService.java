@@ -15,6 +15,23 @@ import org.springframework.transaction.annotation.Transactional;
 public class PartnerOperationsService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    public static final int MAX_DELIVERY_CODE_ATTEMPTS = 5;
+
+    private static String newDeliveryCode() {
+        return String.format("%06d", RANDOM.nextInt(1_000_000));
+    }
+
+    private static boolean isClosed(CustomerOrder order) {
+        return "DELIVERED".equals(order.getDeliveryStatus()) || "DELIVERED".equals(order.getFulfillmentStatus())
+                || "CANCELLED".equals(order.getFulfillmentStatus());
+    }
+
+    private static void requireOpen(CustomerOrder order) {
+        if (isClosed(order)) {
+            throw new IllegalArgumentException("Order " + order.getOrderCode()
+                    + " is already delivered or cancelled.");
+        }
+    }
 
     private final BrandPartnerRepository brandPartnerRepository;
     private final DeliveryPartnerRepository deliveryPartnerRepository;
@@ -25,6 +42,7 @@ public class PartnerOperationsService {
     private final AdminUserRepository adminUserRepository;
     private final DealerCouponRepository couponRepository;
     private final PasswordEncoder passwordEncoder;
+    private final StockService stockService;
 
     public PartnerOperationsService(
             BrandPartnerRepository brandPartnerRepository,
@@ -35,7 +53,8 @@ public class PartnerOperationsService {
             CustomerOrderRepository orderRepository,
             AdminUserRepository adminUserRepository,
             DealerCouponRepository couponRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            StockService stockService) {
         this.brandPartnerRepository = brandPartnerRepository;
         this.deliveryPartnerRepository = deliveryPartnerRepository;
         this.collabRequestRepository = collabRequestRepository;
@@ -45,6 +64,7 @@ public class PartnerOperationsService {
         this.adminUserRepository = adminUserRepository;
         this.couponRepository = couponRepository;
         this.passwordEncoder = passwordEncoder;
+        this.stockService = stockService;
     }
 
     // ==================== BRAND PARTNERS ====================
@@ -203,13 +223,16 @@ public class PartnerOperationsService {
         order.setAcceptedAt(Instant.now());
         order.setRejectionReason(reason != null && !reason.isBlank() ? reason.trim() : "Rejected by store operations");
         order.setFulfillmentStatus("CANCELLED");
-        return orderRepository.save(order);
+        CustomerOrder saved = orderRepository.save(order);
+        stockService.sync(saved);
+        return saved;
     }
 
     @Transactional
     public CustomerOrder assignPartnersToOrder(Long orderId, Long brandPartnerId, Long deliveryPartnerId, String actorEmail) {
         CustomerOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        requireOpen(order);
         if ("PENDING_ACCEPTANCE".equals(order.getAcceptanceStatus())) {
             order.setAcceptanceStatus("ACCEPTED");
             order.setAcceptedBy(actorEmail);
@@ -225,13 +248,27 @@ public class PartnerOperationsService {
                 order.setDeliveryStatus("ASSIGNED");
             }
             if (order.getDeliveryOtp() == null || order.getDeliveryOtp().isBlank()) {
-                order.setDeliveryOtp(String.format("%04d", 1000 + RANDOM.nextInt(9000)));
+                order.setDeliveryOtp(newDeliveryCode());
             }
             order.setCourierName(dp.getFullName() + " (" + dp.getPartnerCode() + ")");
         } else {
             order.setAssignedDeliveryPartnerId(null);
             order.setDeliveryStatus("UNASSIGNED");
         }
+        return orderRepository.save(order);
+    }
+
+    /** Replaces the code and clears the wrong-guess count, unlocking a blocked delivery. */
+    @Transactional
+    public CustomerOrder reissueDeliveryCode(Long orderId) {
+        CustomerOrder order = orderRepository.findForPaymentUpdate(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        requireOpen(order);
+        if (order.getAssignedDeliveryPartnerId() == null) {
+            throw new IllegalArgumentException("Assign a delivery partner first.");
+        }
+        order.setDeliveryOtp(newDeliveryCode());
+        order.setDeliveryOtpAttempts(0);
         return orderRepository.save(order);
     }
 
@@ -256,6 +293,7 @@ public class PartnerOperationsService {
                 throw new IllegalArgumentException("This order is not assigned to your brand partner hub.");
             }
         }
+        requireOpen(order);
         String act = action.trim().toUpperCase(Locale.ROOT);
         switch (act) {
             case "ACCEPT_HUB" -> {
@@ -267,14 +305,17 @@ public class PartnerOperationsService {
             case "MARK_PACKED" -> order.setFulfillmentStatus("PACKED");
             default -> throw new IllegalArgumentException("Unsupported brand partner action: " + action);
         }
-        return orderRepository.save(order);
+        CustomerOrder saved = orderRepository.save(order);
+        stockService.sync(saved);
+        return saved;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = InvalidDeliveryCodeException.class)
     public CustomerOrder deliveryPartnerOrderAction(
             Long orderId, String actorEmail, boolean isAdmin, String action,
             String suppliedOtp, String proofNote, Integer codCollectedRupees) {
-        CustomerOrder order = orderRepository.findById(orderId)
+        // Locked so parallel requests cannot deliver twice or guess past the limit.
+        CustomerOrder order = orderRepository.findForPaymentUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
         DeliveryPartner dp = null;
         if (!isAdmin) {
@@ -287,6 +328,7 @@ public class PartnerOperationsService {
             dp = deliveryPartnerRepository.findById(order.getAssignedDeliveryPartnerId()).orElse(null);
         }
 
+        requireOpen(order);
         String act = action.trim().toUpperCase(Locale.ROOT);
         switch (act) {
             case "ACCEPT_DELIVERY" -> order.setDeliveryStatus("ACCEPTED_BY_RIDER");
@@ -300,8 +342,15 @@ public class PartnerOperationsService {
             }
             case "DELIVERED" -> {
                 if (order.getDeliveryOtp() != null && !order.getDeliveryOtp().isBlank()) {
+                    if (order.getDeliveryOtpAttempts() >= MAX_DELIVERY_CODE_ATTEMPTS) {
+                        throw new InvalidDeliveryCodeException(
+                                "Too many wrong codes. Ask operations to send a new delivery code.");
+                    }
                     if (suppliedOtp == null || !order.getDeliveryOtp().equals(suppliedOtp.trim())) {
-                        throw new IllegalArgumentException("Invalid 4-digit doorstep Delivery OTP.");
+                        order.setDeliveryOtpAttempts(order.getDeliveryOtpAttempts() + 1);
+                        orderRepository.save(order);
+                        throw new InvalidDeliveryCodeException("Wrong delivery code. "
+                                + (MAX_DELIVERY_CODE_ATTEMPTS - order.getDeliveryOtpAttempts()) + " attempts left.");
                     }
                 }
                 order.setDeliveryStatus("DELIVERED");
@@ -313,7 +362,9 @@ public class PartnerOperationsService {
                 int codAmt = codCollectedRupees != null ? Math.max(0, codCollectedRupees) : 0;
                 if (codAmt > 0) {
                     order.setCodCollectedPaise(codAmt * 100L);
-                    if (!"PAID".equals(order.getPaymentStatus())) {
+                    // Short cash is recorded but leaves the order unpaid.
+                    if (codAmt * 100L >= order.getTotalPaise()
+                            && List.of("PENDING", "FAILED").contains(order.getPaymentStatus())) {
                         order.setPaymentStatus("PAID");
                     }
                 }
@@ -333,7 +384,9 @@ public class PartnerOperationsService {
             }
             default -> throw new IllegalArgumentException("Unsupported delivery action: " + action);
         }
-        return orderRepository.save(order);
+        CustomerOrder saved = orderRepository.save(order);
+        stockService.sync(saved);
+        return saved;
     }
 
     // ==================== COLLAB REQUESTS ====================

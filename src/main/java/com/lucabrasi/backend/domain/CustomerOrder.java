@@ -95,6 +95,13 @@ public class CustomerOrder {
     @Column(name = "tracking_url", length = 500)
     private String trackingUrl;
 
+    /** Written only by the claim/release queries, so an ordinary save cannot undo them. */
+    @Column(name = "stock_state", nullable = false, updatable = false, length = 16)
+    private String stockState = "PENDING";
+
+    @Column(name = "delivery_otp_attempts", nullable = false)
+    private Integer deliveryOtpAttempts = 0;
+
     @Column(name = "acceptance_status", nullable = false, length = 30)
     private String acceptanceStatus = "PENDING_ACCEPTANCE";
 
@@ -222,6 +229,9 @@ public class CustomerOrder {
     public void setAssignedDeliveryPartnerId(Long assignedDeliveryPartnerId) { this.assignedDeliveryPartnerId = assignedDeliveryPartnerId; }
     public String getDeliveryStatus() { return deliveryStatus; }
     public void setDeliveryStatus(String deliveryStatus) { this.deliveryStatus = deliveryStatus; }
+    public String getStockState() { return stockState; }
+    public int getDeliveryOtpAttempts() { return deliveryOtpAttempts == null ? 0 : deliveryOtpAttempts; }
+    public void setDeliveryOtpAttempts(int deliveryOtpAttempts) { this.deliveryOtpAttempts = deliveryOtpAttempts; }
     public String getDeliveryOtp() { return deliveryOtp; }
     public void setDeliveryOtp(String deliveryOtp) { this.deliveryOtp = deliveryOtp; }
     public String getDeliveryProofNote() { return deliveryProofNote; }

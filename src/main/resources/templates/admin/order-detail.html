@@ -217,6 +217,13 @@
                 </button>
               </div>
             </form>
+            <form
+              th:if="${order.assignedDeliveryPartnerId != null and order.fulfillmentStatus != 'DELIVERED' and order.fulfillmentStatus != 'CANCELLED'}"
+              th:action="@{'/admin/orders/' + ${order.id} + '/delivery-code'}"
+              method="post"
+            >
+              <button type="submit" class="btn">Send a new delivery code</button>
+            </form>
           </section>
 
           <section class="card">

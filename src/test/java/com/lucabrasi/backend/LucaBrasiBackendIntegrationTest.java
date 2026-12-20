@@ -424,7 +424,7 @@ class LucaBrasiBackendIntegrationTest {
         order = orderRepository.findById(order.getId()).orElseThrow();
         assertEquals("ACCEPTED", order.getAcceptanceStatus());
         assertNotNull(order.getDeliveryOtp());
-        assertEquals(4, order.getDeliveryOtp().length());
+        assertEquals(6, order.getDeliveryOtp().length());
 
         // Delivery completion via OTP
         mockMvc.perform(post("/delivery-partner/orders/" + order.getId() + "/action")
