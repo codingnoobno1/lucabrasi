@@ -8,6 +8,39 @@ import java.util.List;
 @Entity
 @Table(name = "customer_orders")
 public class CustomerOrder {
+    @Column(name="inventory_state",nullable=false,length=30) private String inventoryState="NONE";
+    @Column(name="reservation_expires_at") private java.time.Instant reservationExpiresAt;
+    @Column(name="payment_init_state",nullable=false,length=20) private String paymentInitState="NEW";
+    @Column(name="payment_init_started_at") private java.time.Instant paymentInitStartedAt;
+    @Column(name="payment_init_token",length=36) private String paymentInitToken;
+    public String getPaymentInitToken() {return paymentInitToken;}
+    public void setPaymentInitToken(String value) {paymentInitToken=value;}
+    public String getInventoryState() {return inventoryState;}
+    public void setInventoryState(String value) {inventoryState=value;}
+    public java.time.Instant getReservationExpiresAt() {return reservationExpiresAt;}
+    public void setReservationExpiresAt(java.time.Instant value) {reservationExpiresAt=value;}
+    public String getPaymentInitState() {return paymentInitState;}
+    public void setPaymentInitState(String value) {paymentInitState=value;}
+    public java.time.Instant getPaymentInitStartedAt() {return paymentInitStartedAt;}
+    public void setPaymentInitStartedAt(java.time.Instant value) {paymentInitStartedAt=value;}
+
+    @Column(name="store_id") private Long storeId;
+    @Column(name="store_deal_version") private Integer storeDealVersion;
+    @Column(name="store_name",length=160) private String storeName;
+    @Column(name="commission_percent") private Integer commissionPercent;
+    public Long getStoreId() { return storeId; }
+    public void setStoreId(Long value) { storeId=value; }
+    public Integer getStoreDealVersion() { return storeDealVersion; }
+    public void setStoreDealVersion(Integer value) { storeDealVersion=value; }
+    public String getStoreName() { return storeName; }
+    public void setStoreName(String value) { storeName=value; }
+    public Integer getCommissionPercent() { return commissionPercent; }
+    public void setCommissionPercent(Integer value) { commissionPercent=value; }
+    public boolean hasStockShortage() {
+        if("RECOVERY_REQUIRED".equals(inventoryState)) return true;
+        return !"NOT_TRACKED".equals(stockState) && !"CANCELLED".equals(fulfillmentStatus) && "PAID".equals(paymentStatus)
+                && items.stream().anyMatch(i->i.getAllocatedQuantity()<i.getQuantity());
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

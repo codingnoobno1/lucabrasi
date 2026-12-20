@@ -49,7 +49,7 @@
           <p class="section-label">
             Set up contact details, service coverage and optional portal access.
           </p>
-          <form
+          <form sec:authorize="hasRole('ADMIN')"
             th:action="@{/admin/brand-partners/save}"
             method="post"
             style="display: flex; flex-direction: column; gap: 14px"
@@ -227,7 +227,7 @@
                     ></span>
                   </td>
                   <td>
-                    <form
+                    <form sec:authorize="hasRole('ADMIN')"
                       th:action="@{'/admin/brand-partners/' + ${bp.id} + '/status'}"
                       method="post"
                       class="inline-form"

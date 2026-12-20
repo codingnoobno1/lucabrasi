@@ -17,8 +17,7 @@ public class CustomerAuthLimits {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean allowSend(String email, String ip) {
         Instant now = Instant.now();
-        return take("global-send", properties.getMaxEmailsPerHour(), 12, now)
-            && take("send-ip:" + ip, 30, 0, now)
+        return take("send-ip:" + ip, 30, 0, now)
             && take("send-email:" + email, 6, 60, now);
     }
     @Transactional(propagation = Propagation.REQUIRES_NEW)

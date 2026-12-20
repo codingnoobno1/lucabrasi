@@ -22,12 +22,10 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     Optional<CustomerOrder> findByRazorpayOrderId(String razorpayOrderId);
     Optional<CustomerOrder> findByPaymentProviderAndProviderOrderId(String paymentProvider, String providerOrderId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select o from CustomerOrder o where o.id = :id")
+    @Query(value="select * from customer_orders where id=:id for update",nativeQuery=true)
     Optional<CustomerOrder> findForPaymentUpdate(@Param("id") Long id);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select o from CustomerOrder o where o.razorpayOrderId = :providerOrderId")
+    @Query(value="select * from customer_orders where razorpay_order_id=:providerOrderId for update",nativeQuery=true)
     Optional<CustomerOrder> findByRazorpayOrderIdForUpdate(@Param("providerOrderId") String providerOrderId);
 
     @Modifying(flushAutomatically = true)

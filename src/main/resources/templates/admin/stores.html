@@ -1,0 +1,262 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Stores &amp; deals | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
+      <main class="main">
+        <div class="topbar">
+          <div>
+            <span class="kicker">Main Admin / Partner network</span>
+            <h1>Stores &amp; deals</h1>
+            <p>
+              Onboard a store, agree its catalog model and publish its approved
+              products.
+            </p>
+          </div>
+          <a class="btn" th:href="@{/admin/brand-partners}"
+            >Manage brand partners</a
+          >
+        </div>
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <section class="card">
+          <div class="card-head">
+            <h2>Store directory</h2>
+            <a class="btn" th:href="@{/admin/stores}">+ Onboard store</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Store</th>
+                  <th>Owner</th>
+                  <th>Deal</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="s:${stores}">
+                  <td>
+                    <strong th:text="${s.name}"></strong>
+                    <div th:text="${s.slug}"></div>
+                  </td>
+                  <td
+                    th:text="${s.partner != null ? s.partner.businessName : 'Luca Brasi platform'}"
+                  ></td>
+                  <td>
+                    <span th:text="${s.dealType}"></span
+                    ><small th:text="' · v' + ${s.dealVersion}"></small>
+                  </td>
+                  <td th:text="${s.status}"></td>
+                  <td>
+                    <a
+                      class="btn btn-sm"
+                      th:href="@{/admin/stores(edit=${s.id})}"
+                      >Manage</a
+                    ><a
+                      th:if="${s.status == 'ACTIVE'}"
+                      class="btn btn-sm"
+                      th:href="${storefrontUrl}+'/stores/'+${s.slug}"
+                      target="_blank"
+                      rel="noopener"
+                      >View store ↗</a
+                    >
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="card">
+          <h2
+            th:text="${editStore.id == null ? 'Onboard a store' : 'Store settings'}"
+          ></h2>
+          <form
+            th:action="@{/admin/stores/save}"
+            method="post"
+            class="form-grid"
+          >
+            <input type="hidden" name="id" th:value="${editStore.id}" />
+            <label class="field"
+              >Owning brand partner<select
+                name="partnerId"
+                th:disabled="${editStore.id != null}"
+              >
+                <option value="">Select owner</option>
+                <option
+                  th:each="p:${partners}"
+                  th:value="${p.id}"
+                  th:text="${p.businessName}"
+                  th:selected="${editStore.partner != null and editStore.partner.id == p.id}"
+                ></option></select
+            ></label>
+            <input
+              th:if="${editStore.id != null and editStore.partner != null}"
+              type="hidden"
+              name="partnerId"
+              th:value="${editStore.partner.id}"
+            />
+            <label class="field"
+              >Store name<input
+                type="text"
+                name="name"
+                required
+                maxlength="160"
+                th:value="${editStore.name}"
+            /></label>
+            <label class="field"
+              >Store URL slug<input
+                type="text"
+                name="slug"
+                required
+                maxlength="100"
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                placeholder="e.g. yamuna-style"
+                th:value="${editStore.slug}"
+            /></label>
+            <label class="field"
+              >Deal type<select name="dealType">
+                <option
+                  value="SHARED_CATALOG"
+                  th:selected="${editStore.dealType == 'SHARED_CATALOG'}"
+                >
+                  Shared Luca Brasi catalog
+                </option>
+                <option
+                  value="PARTNER_CATALOG"
+                  th:selected="${editStore.dealType == 'PARTNER_CATALOG'}"
+                >
+                  Partner-owned catalog
+                </option>
+              </select></label
+            >
+            <label class="field"
+              >Commission %<input
+                name="commissionPercent"
+                type="number"
+                min="0"
+                max="100"
+                required
+                th:value="${editStore.commissionPercent}"
+            /></label>
+            <label class="field"
+              >Publication<select name="status">
+                <option
+                  th:each="s:${ {'DRAFT','ACTIVE','SUSPENDED'} }"
+                  th:value="${s}"
+                  th:text="${s}"
+                  th:selected="${editStore.status == s}"
+                ></option></select
+            ></label>
+            <label class="field"
+              >Description<textarea
+                name="description"
+                maxlength="1000"
+                th:text="${editStore.description}"
+              ></textarea>
+            </label>
+            <label class="field"
+              >Delivery PIN codes<input
+                type="text"
+                name="deliveryPincodes"
+                maxlength="1000"
+                placeholder="135001, 135* or * for all India"
+                th:value="${editStore.deliveryPincodes}"
+              /><small>Use only coverage this store can fulfil.</small></label
+            >
+            <div>
+              <button class="btn btn-primary" type="submit">
+                Save store &amp; deal
+              </button>
+            </div>
+          </form>
+          <p>
+            Shared deals list platform products. Partner deals list products
+            owned by that partner. Stock follows the product's stock pool;
+            listing it in another shared store does not create extra stock.
+          </p>
+        </section>
+        <section class="card" th:if="${editStore.id != null}">
+          <h2>Approved store products</h2>
+          <form
+            th:action="@{/admin/stores/{id}/listings(id=${editStore.id})}"
+            method="post"
+            class="toolbar"
+          >
+            <label class="field"
+              >Add existing product<select
+                name="productId"
+                required
+                th:disabled="${#lists.isEmpty(products)}"
+              >
+                <option th:if="${#lists.isEmpty(products)}" value="">
+                  Create this store's first product
+                </option>
+                <option
+                  th:each="p:${products}"
+                  th:value="${p.id}"
+                  th:text="${p.name} + ' · ' + ${p.skuCode}"
+                ></option></select></label
+            ><button
+              class="btn btn-primary"
+              type="submit"
+              th:disabled="${#lists.isEmpty(products)}"
+            >
+              Add listing</button
+            ><a
+              class="btn"
+              th:href="@{/admin/products/new(catalogStoreId=${editStore.id})}"
+              >Create product</a
+            >
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>State</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="l:${listings}">
+                  <td th:text="${l.product.name}"></td>
+                  <td th:text="${l.active ? 'Listed' : 'Withdrawn'}"></td>
+                  <td>
+                    <form
+                      th:action="@{/admin/stores/{id}/listings(id=${editStore.id})}"
+                      method="post"
+                    >
+                      <input
+                        type="hidden"
+                        name="productId"
+                        th:value="${l.product.id}"
+                      /><input
+                        type="hidden"
+                        name="active"
+                        th:value="${!l.active}"
+                      /><button
+                        class="btn btn-sm"
+                        type="submit"
+                        th:text="${l.active ? 'Withdraw' : 'Restore'}"
+                      ></button>
+                    </form>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

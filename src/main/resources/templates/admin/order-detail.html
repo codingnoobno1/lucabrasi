@@ -34,6 +34,8 @@
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <div class="alert alert-err" role="alert" th:if="${order.hasStockShortage()}">Payment received, but inventory was not fully allocated. Review the stock shortfall before dispatch.<form th:action="@{/admin/orders/{id}/stock/retry(id=${order.id})}" method="post"><button class="btn btn-sm" type="submit">Retry stock allocation</button></form></div>
+        <p th:if="${order.storeName != null}"><strong>Sold by:</strong> <span th:text="${order.storeName}"></span> · Deal version <span th:text="${order.storeDealVersion}"></span></p>
         <section class="kpi-grid four">
           <div class="kpi">
             <span>Order total</span

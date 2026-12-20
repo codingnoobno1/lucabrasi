@@ -54,6 +54,15 @@ public class AdminOrderController {
         return "admin/orders";
     }
 
+    @PostMapping("/{id}/stock/retry")
+    public String retryStock(@PathVariable Long id,RedirectAttributes ra) {
+        try {
+            var order=orderService.retryStock(id);
+            ra.addFlashAttribute(order.hasStockShortage()?"error":"success",order.hasStockShortage()?"Stock is still insufficient. Check inventory before dispatch.":"Stock allocated successfully.");
+        } catch(IllegalArgumentException ex) {ra.addFlashAttribute("error",ex.getMessage());}
+        return "redirect:/admin/orders/"+id;
+    }
+
     @GetMapping("/{id}")
     public String orderDetail(@PathVariable Long id, Model model) {
         model.addAttribute("activePage", "orders");

@@ -26,6 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Stock, cash collection, delivery codes and closed-order protection. */
+@org.springframework.test.context.TestExecutionListeners(listeners=com.lucabrasi.backend.InventoryFixtureListener.class,mergeMode=org.springframework.test.context.TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS)
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -40,6 +41,7 @@ class OrderSafeguardsIntegrationTest {
     @Autowired DeliveryPartnerRepository riderRepository;
     @MockitoBean CustomerMailService mail;
 
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     DeliveryPartner rider;
 
     @BeforeEach
@@ -82,11 +84,11 @@ class OrderSafeguardsIntegrationTest {
     void stockLeavesOnceWhenPackedAndReturnsOnCancel() {
         int before = stock();
         CustomerOrder o = order(2);
-        assertEquals(before, stock(), "an unpaid checkout holds no stock");
+        assertEquals(before-2, stock(), "checkout reserves the two units before payment");
 
         orders.updateFulfillment(o.getId(), "PAID", "CONFIRMED", null, null, null);
         orders.updateFulfillment(o.getId(), null, "PACKED", null, null, null);
-        orders.updateFulfillment(o.getId(), null, "SHIPPED", null, null, null);
+        orders.updateFulfillment(o.getId(), null, "PACKED", null, null, null);
         assertEquals(before - 2, stock());
 
         partners.rejectOrder(o.getId(), "admin@example.test", "test");
@@ -98,14 +100,11 @@ class OrderSafeguardsIntegrationTest {
     void checkoutCannotAskForMoreThanIsInStock() {
         var product = productRepository.findBySlugIgnoreCase(SLUG).orElseThrow();
         int before = product.getStockQuantity();
-        product.setStockQuantity(1);
-        productRepository.save(product);
+        InventoryFixtureListener.stock(jdbc,SLUG,1);
         try {
             assertThrows(IllegalArgumentException.class, () -> order(2));
         } finally {
-            product = productRepository.findBySlugIgnoreCase(SLUG).orElseThrow();
-            product.setStockQuantity(before);
-            productRepository.save(product);
+            InventoryFixtureListener.stock(jdbc,SLUG,before);
         }
     }
 

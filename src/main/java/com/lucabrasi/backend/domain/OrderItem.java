@@ -5,6 +5,19 @@ import jakarta.persistence.*;
 @Entity
 @Table(name = "order_items")
 public class OrderItem {
+    @Column(name="variant_id") private Long variantId;
+    @Column(name="variant_sku",length=80) private String variantSku;
+    public Long getVariantId() {return variantId;}
+    public void setVariantId(Long value) {variantId=value;}
+    public String getVariantSku() {return variantSku;}
+    public void setVariantSku(String value) {variantSku=value;}
+
+    @Column(name="listing_id") private Long listingId;
+    @Column(name="allocated_quantity",nullable=false) private int allocatedQuantity;
+    public Long getListingId() { return listingId; }
+    public void setListingId(Long value) { listingId=value; }
+    public int getAllocatedQuantity() { return allocatedQuantity; }
+    public void setAllocatedQuantity(int value) { allocatedQuantity=value; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

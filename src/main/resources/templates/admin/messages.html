@@ -22,20 +22,25 @@
             <span class="kicker">Growth / Communications</span>
             <h1>Message studio</h1>
             <p>
-              Preview customer communication templates before connecting a
-              sending provider.
+              Email a customer about their order, or a brand or delivery
+              partner on file.
             </p>
           </div>
-          <span class="badge badge-warn">Preview only</span>
+          <span
+            class="badge"
+            th:classappend="${mailConfigured} ? 'badge-ok' : 'badge-warn'"
+            th:text="${mailConfigured} ? 'Email ready' : 'Email not set up'"
+          ></span>
         </div>
-        <div class="alert alert-info">
-          Email, SMS and WhatsApp sending are not configured. This preview does
-          not send or save messages.
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <div class="alert alert-info" th:if="${!mailConfigured}">
+          Email sending is not set up on this server (SMTP settings missing).
+          You can still preview messages.
         </div>
         <div class="tabs" aria-label="Communication channels">
-          <span class="badge badge-gold">Email preview</span
-          ><span class="badge">SMS · Not configured</span
-          ><span class="badge">WhatsApp · Not configured</span>
+          <span class="badge badge-gold">Email</span
+          ><span class="badge">SMS · Not available</span
+          ><span class="badge">WhatsApp · Not available</span>
         </div>
         <div class="studio-grid">
           <section class="card template-list">
@@ -44,7 +49,7 @@
               type="button"
               class="template-option"
               data-message-template
-              data-subject="Your Luca Brasi order is confirmed"
+              data-subject="Your Luca Brasi order {{order_code}} is confirmed"
               data-message="Hello {{customer_name}},&#10;&#10;Thank you for your order {{order_code}}. We will update you when your items are ready.&#10;&#10;Luca Brasi International"
             >
               Order confirmation
@@ -53,7 +58,7 @@
               type="button"
               class="template-option"
               data-message-template
-              data-subject="Your order is on its way"
+              data-subject="Your order {{order_code}} is on its way"
               data-message="Hello {{customer_name}},&#10;&#10;Order {{order_code}} has been dispatched.&#10;Track your delivery: {{tracking_link}}&#10;&#10;Luca Brasi International"
             >
               Dispatch update
@@ -62,46 +67,121 @@
               type="button"
               class="template-option"
               data-message-template
-              data-subject="Welcome to the Luca Brasi partner network"
-              data-message="Hello {{partner_name}},&#10;&#10;Your partner application is ready for review. Please contact our operations team if you need help.&#10;&#10;Luca Brasi International"
+              data-subject="Your order {{order_code}} arrives soon"
+              data-message="Hello {{customer_name}},&#10;&#10;Order {{order_code}} is due for delivery soon. Please keep your delivery code ready for our delivery partner.&#10;Track your delivery: {{tracking_link}}&#10;&#10;Luca Brasi International"
             >
-              Partner invitation
+              Delivery reminder
+            </button>
+            <button
+              type="button"
+              class="template-option"
+              data-message-template
+              data-subject="Welcome to the Luca Brasi partner network"
+              data-message="Hello {{partner_name}},&#10;&#10;Welcome to the Luca Brasi partner network. Sign in to your partner portal with this email address to see your assigned orders.&#10;&#10;Luca Brasi International"
+            >
+              Partner welcome
             </button>
           </section>
           <section class="card">
-            <h2>Compose preview</h2>
-            <div style="display: grid; gap: 16px">
+            <h2>Compose</h2>
+            <form
+              th:action="@{/admin/messages/send}"
+              method="post"
+              style="display: grid; gap: 16px"
+            >
               <label class="field"
-                >Recipient<input
+                >Order code (fills customer details)<input
+                  type="text"
+                  name="orderCode"
+                  th:value="${orderCode}"
+                  maxlength="40"
+                  placeholder="LBI-2026-XXXXXXXXXXXX"
+                  autocomplete="off" /></label
+              ><label class="field"
+                >Recipient (blank = the order's customer)<input
                   type="email"
-                  placeholder="customer@example.com"
+                  name="recipient"
+                  th:value="${draftRecipient}"
+                  maxlength="180"
+                  placeholder="partner@example.com"
                   autocomplete="off" /></label
               ><label class="field"
                 >Subject<input
                   type="text"
+                  name="subject"
                   data-message-subject
-                  value="Your Luca Brasi order is confirmed" /></label
+                  maxlength="200"
+                  required
+                  th:value="${draftSubject ?: 'Your Luca Brasi order {{order_code}} is confirmed'}" /></label
               ><label class="field"
-                >Message<textarea rows="12" data-message-body>
-Hello {{customer_name}},&#10;&#10;Thank you for your order {{order_code}}.&#10;&#10;Luca Brasi International</textarea
-                >
+                >Message<textarea
+                  rows="12"
+                  name="body"
+                  maxlength="5000"
+                  required
+                  data-message-body
+                  th:text="${draftBody ?: 'Hello {{customer_name}},&#10;&#10;Thank you for your order {{order_code}}.&#10;&#10;Luca Brasi International'}"
+                ></textarea>
               </label>
               <p class="muted">
-                Template variables are placeholders in this preview. Confirm
-                recipient details and consent before any future sending
-                integration.
+                Placeholders in double braces are filled when sending:
+                customer_name, order_code and tracking_link need an order code;
+                partner_name needs a partner's email. Only people on file can be
+                emailed, up to
+                <span th:text="${hourlyLimit}">50</span> emails an hour.
               </p>
-              <button class="btn btn-primary" type="button" disabled>
-                Sending provider required
-              </button>
-            </div>
+              <button
+                class="btn btn-primary"
+                type="submit"
+                th:disabled="${!mailConfigured}"
+                th:text="${mailConfigured} ? 'Send email' : 'Email not set up'"
+              ></button>
+            </form>
           </section>
           <section class="card">
-            <h2>Live preview</h2>
+            <h2>Preview</h2>
             <div class="email-preview" data-message-preview></div>
-            <p class="section-label">Preview text only · Nothing sent</p>
+            <p class="section-label">Placeholders are filled when sent</p>
           </section>
         </div>
+        <section class="card">
+          <h2>Recent emails</h2>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(messageLog)}">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Recipient</th>
+                  <th>Subject</th>
+                  <th>Order</th>
+                  <th>Status</th>
+                  <th>Sent by</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="m : ${messageLog}">
+                  <td
+                    th:text="${#temporals.format(m.createdAt, 'dd MMM, HH:mm', 'Asia/Kolkata')}"
+                  ></td>
+                  <td th:text="${m.recipient}"></td>
+                  <td th:text="${m.subject}"></td>
+                  <td th:text="${m.orderCode ?: '-'}"></td>
+                  <td>
+                    <span
+                      class="badge"
+                      th:classappend="${m.status == 'SENT'} ? 'badge-ok' : 'badge-danger'"
+                      th:text="${m.status == 'SENT'} ? 'Sent' : 'Failed'"
+                    ></span>
+                  </td>
+                  <td th:text="${m.sentBy}"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" th:if="${#lists.isEmpty(messageLog)}">
+            No emails sent from Message studio yet.
+          </p>
+        </section>
       </main>
     </div>
   </body>

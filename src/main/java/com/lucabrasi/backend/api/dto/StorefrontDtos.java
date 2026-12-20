@@ -67,7 +67,10 @@ public final class StorefrontDtos {
             int stockQuantity,
             double rating,
             int reviewCount,
-            boolean featured
+            boolean featured,
+            String inventoryStatus,
+            boolean demo,
+            List<com.lucabrasi.backend.inventory.InventoryService.PublicVariant> variants
     ) {}
 
     public record ReviewDto(
@@ -113,8 +116,15 @@ public final class StorefrontDtos {
             @NotBlank String productSlug,
             @NotBlank String size,
             @NotBlank String colour,
-            @Min(1) @Max(20) int quantity
-    ) {}
+            @Min(1) @Max(20) int quantity,
+            Long listingId,
+            Long variantId
+    ) {
+        public OrderItemRequest(String productSlug,String size,String colour,int quantity) {
+            this(productSlug,size,colour,quantity,null,null);
+        }
+        public OrderItemRequest(String productSlug,String size,String colour,int quantity,Long listingId) {this(productSlug,size,colour,quantity,listingId,null);}
+    }
 
     public record CreateOrderRequest(
             @NotBlank @Size(max = 150) String customerName,
@@ -127,7 +137,7 @@ public final class StorefrontDtos {
             String paymentMethod,
             String couponCode,
             @Size(max = 80) String idempotencyKey,
-            @NotEmpty @Valid List<OrderItemRequest> items,
+            @NotEmpty @Size(max=20) @Valid List<OrderItemRequest> items,
             @Pattern(regexp = "RAZORPAY|PAYTM") String paymentProvider
     ) {}
 
@@ -146,7 +156,9 @@ public final class StorefrontDtos {
             String message,
             String paymentProvider,
             String paymentStatus,
-            com.lucabrasi.backend.payments.PaymentDtos.PaytmCheckout paytm
+            com.lucabrasi.backend.payments.PaymentDtos.PaytmCheckout paytm,
+            String inventoryState,
+            String reservationExpiresAt
     ) {}
 
     public record VerifyPaymentRequest(
@@ -159,8 +171,11 @@ public final class StorefrontDtos {
             boolean verified,
             String orderCode,
             String paymentStatus,
-            String message
-    ) {}
+            String message,
+            String inventoryState
+    ) {
+        public VerifyPaymentResponse(boolean verified,String orderCode,String paymentStatus,String message) {this(verified,orderCode,paymentStatus,message,null);}
+    }
 
     public record TrackingMilestoneDto(
             String number,

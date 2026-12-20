@@ -25,6 +25,7 @@
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <section class="card"><h2>Add a product type</h2><form th:action="@{/admin/products/categories/create}" method="post" class="toolbar"><label class="field">Name<input name="name" required maxlength="120" placeholder="e.g. Jeans"></label><label class="field">URL slug<input name="slug" required maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="jeans"></label><button class="btn" type="submit">Add product type</button></form></section>
         <nav class="tabs" aria-label="Catalog sections">
           <a class="active" th:href="@{/admin/products}"
             >Products &amp; categories</a

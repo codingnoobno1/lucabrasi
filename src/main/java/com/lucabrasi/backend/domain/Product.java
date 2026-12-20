@@ -8,6 +8,18 @@ import java.util.List;
 @Entity
 @Table(name = "products")
 public class Product {
+    @Column(name="unassigned_quantity",nullable=false,updatable=false) private int unassignedQuantity;
+    @Column(name="inventory_status",nullable=false,updatable=false,length=20) private String inventoryStatus="UNASSIGNED";
+    @Column(nullable=false,updatable=false) private boolean demo;
+    public int getUnassignedQuantity() {return unassignedQuantity;}
+    public void setUnassignedQuantity(int value) {unassignedQuantity=value;}
+    public String getInventoryStatus() {return inventoryStatus;}
+    public boolean isDemo() {return demo;}
+
+    @Column(name="owner_partner_id")
+    private Long ownerPartnerId;
+    public Long getOwnerPartnerId() { return ownerPartnerId; }
+    public void setOwnerPartnerId(Long value) { ownerPartnerId=value; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -62,8 +74,8 @@ public class Product {
     @Column(name = "specifications_json", nullable = false, columnDefinition = "TEXT")
     private String specificationsJson = "[]";
 
-    @Column(name = "stock_quantity", nullable = false)
-    private Integer stockQuantity = 25;
+    @Column(name = "stock_quantity", nullable = false,updatable=false)
+    private Integer stockQuantity = 0;
 
     @Column(name = "rating_avg", nullable = false)
     private Double ratingAvg = 4.7;

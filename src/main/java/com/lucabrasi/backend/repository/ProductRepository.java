@@ -9,6 +9,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
+    @Query("select p from StoreListing l join l.product p join l.store s where s.id=1 and s.status='ACTIVE' and l.active=true and p.active=true and p.category.active=true and p.ownerPartnerId is null order by p.featured desc,p.id")
+    List<Product> findPublicPlatformProducts();
+    @Query("select p from StoreListing l join l.product p join l.store s where s.id=1 and s.status='ACTIVE' and l.active=true and p.active=true and p.category.active=true and p.ownerPartnerId is null and lower(p.slug)=lower(:slug)")
+    Optional<Product> findPublicPlatformProduct(@Param("slug") String slug);
     List<Product> findAllByOrderByFeaturedDescIdAsc();
     List<Product> findByActiveTrueOrderByFeaturedDescIdAsc();
     Optional<Product> findBySlugIgnoreCase(String slug);

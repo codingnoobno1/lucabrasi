@@ -24,6 +24,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@org.springframework.test.context.TestExecutionListeners(listeners=com.lucabrasi.backend.InventoryFixtureListener.class,mergeMode=org.springframework.test.context.TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS)
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -491,8 +492,7 @@ class LucaBrasiBackendIntegrationTest {
         collabRequestRepository.saveAndFlush(request);
 
         mockMvc.perform(get("/brand-partner"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("myCollabs", empty()))
+                .andExpect(status().isForbidden())
                 .andExpect(content().string(not(containsString("Private proposal"))));
     }
 

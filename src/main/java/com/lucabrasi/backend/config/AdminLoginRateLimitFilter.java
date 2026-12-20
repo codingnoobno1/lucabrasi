@@ -21,10 +21,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class AdminLoginRateLimitFilter extends OncePerRequestFilter {
 
     private final AppProperties.Admin adminProps;
+    private final com.lucabrasi.backend.repository.AdminUserRepository users;
     private final ConcurrentHashMap<String, Deque<Long>> attemptsByIp = new ConcurrentHashMap<>();
 
-    public AdminLoginRateLimitFilter(AppProperties properties) {
+    public AdminLoginRateLimitFilter(AppProperties properties,com.lucabrasi.backend.repository.AdminUserRepository users) {
         this.adminProps = properties.getAdmin();
+        this.users = users;
     }
 
     @Override
@@ -51,7 +53,10 @@ public class AdminLoginRateLimitFilter extends OncePerRequestFilter {
             }
 
             // Optional lightweight TOTP MFA gate when APP_ADMIN_TOTP_SECRET is configured
-            if (adminProps.getTotpSecret() != null && !adminProps.getTotpSecret().isBlank()) {
+            String username=request.getParameter("username");
+            boolean partner=username!=null&&users.findByEmailIgnoreCase(username).map(u->
+                    "ROLE_BRAND_PARTNER".equals(u.getRole())||"ROLE_DELIVERY_PARTNER".equals(u.getRole())).orElse(false);
+            if (!partner && adminProps.getTotpSecret() != null && !adminProps.getTotpSecret().isBlank()) {
                 String otp = request.getParameter("otp");
                 if (!TotpUtil.verifyCode(adminProps.getTotpSecret(), otp)) {
                     response.sendRedirect("/admin/login?mfa=true");

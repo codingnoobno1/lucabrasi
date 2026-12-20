@@ -23,6 +23,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@org.springframework.test.context.TestExecutionListeners(listeners=com.lucabrasi.backend.InventoryFixtureListener.class,mergeMode=org.springframework.test.context.TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS)
 @SpringBootTest(properties={
     "spring.datasource.url=${CUSTOMER_TEST_DB_URL:jdbc:h2:mem:customer_account_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}",
     "spring.datasource.driver-class-name=${CUSTOMER_TEST_DB_DRIVER:org.h2.Driver}",
@@ -139,7 +140,7 @@ class CustomerAccountIntegrationTest {
         String payload=mapper.writeValueAsString(java.util.Map.of(
             "customerName","Test Customer","customerEmail","a@example.test","customerPhone","9876543210",
             "shippingAddress","Test address 42","city","Yamuna Nagar","state","Haryana","pincode","135001",
-            "items",java.util.List.of(java.util.Map.of("productSlug",slug,"size","42","colour","Black","quantity",1))));
+            "items",java.util.List.of(java.util.Map.of("productSlug",slug,"size",products.get(0).path("sizes").get(0).asText(),"colour",products.get(0).path("colours").get(0).path("name").asText(),"quantity",1))));
         mvc.perform(post("/api/v1/orders").contentType("application/json").content(payload)).andExpect(status().isCreated());
         mvc.perform(post("/api/v1/customer/orders").cookie(a).with(csrf()).contentType("application/json").content(payload)).andExpect(status().isOk());
         mvc.perform(post("/api/v1/customer/orders").cookie(b).with(csrf()).contentType("application/json").content(payload)).andExpect(status().isBadRequest());

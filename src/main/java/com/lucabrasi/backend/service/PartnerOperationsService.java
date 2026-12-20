@@ -93,6 +93,7 @@ public class PartnerOperationsService {
         BrandPartner bp = id != null
                 ? brandPartnerRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Brand partner not found: " + id))
                 : new BrandPartner();
+        requireLoginFree(email, "ROLE_BRAND_PARTNER", bp.getEmail());
         if (bp.getPartnerCode() == null || bp.getPartnerCode().isBlank()) {
             bp.setPartnerCode("BP-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
         }
@@ -156,6 +157,7 @@ public class PartnerOperationsService {
         DeliveryPartner dp = id != null
                 ? deliveryPartnerRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Delivery partner not found: " + id))
                 : new DeliveryPartner();
+        requireLoginFree(email, "ROLE_DELIVERY_PARTNER", dp.getEmail());
         if (dp.getPartnerCode() == null || dp.getPartnerCode().isBlank()) {
             dp.setPartnerCode("DP-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT));
         }
@@ -202,7 +204,7 @@ public class PartnerOperationsService {
 
     @Transactional
     public CustomerOrder acceptOrder(Long orderId, String actorEmail) {
-        CustomerOrder order = orderRepository.findById(orderId)
+        CustomerOrder order = orderRepository.findForPaymentUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
         order.setAcceptanceStatus("ACCEPTED");
         order.setAcceptedBy(actorEmail);
@@ -211,13 +213,18 @@ public class PartnerOperationsService {
         if ("CANCELLED".equals(order.getFulfillmentStatus())) {
             order.setFulfillmentStatus("CONFIRMED");
         }
-        return orderRepository.save(order);
+        CustomerOrder saved = orderRepository.save(order);
+        stockService.sync(saved);
+        stockService.requireDispatchAllocation(saved);
+        return saved;
     }
 
     @Transactional
     public CustomerOrder rejectOrder(Long orderId, String actorEmail, String reason) {
-        CustomerOrder order = orderRepository.findById(orderId)
+        CustomerOrder order = orderRepository.findForPaymentUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        if(List.of("SHIPPED","IN_TRANSIT","DELIVERED").contains(order.getFulfillmentStatus()))
+            throw new IllegalArgumentException("Dispatched orders require return handling rather than cancellation.");
         order.setAcceptanceStatus("REJECTED");
         order.setAcceptedBy(actorEmail);
         order.setAcceptedAt(Instant.now());
@@ -225,12 +232,13 @@ public class PartnerOperationsService {
         order.setFulfillmentStatus("CANCELLED");
         CustomerOrder saved = orderRepository.save(order);
         stockService.sync(saved);
+        stockService.requireDispatchAllocation(saved);
         return saved;
     }
 
     @Transactional
     public CustomerOrder assignPartnersToOrder(Long orderId, Long brandPartnerId, Long deliveryPartnerId, String actorEmail) {
-        CustomerOrder order = orderRepository.findById(orderId)
+        CustomerOrder order = orderRepository.findForPaymentUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
         requireOpen(order);
         if ("PENDING_ACCEPTANCE".equals(order.getAcceptanceStatus())) {
@@ -284,11 +292,12 @@ public class PartnerOperationsService {
 
     @Transactional
     public CustomerOrder brandPartnerOrderAction(Long orderId, String actorEmail, boolean isAdmin, String action) {
-        CustomerOrder order = orderRepository.findById(orderId)
+        CustomerOrder order = orderRepository.findForPaymentUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
         if (!isAdmin) {
             BrandPartner bp = brandPartnerRepository.findByEmailIgnoreCase(actorEmail)
                     .orElseThrow(() -> new IllegalArgumentException("Brand partner profile not found."));
+            if(!"APPROVED".equals(bp.getStatus())) throw new IllegalArgumentException("This partner is suspended.");
             if (!Objects.equals(order.getAssignedBrandPartnerId(), bp.getId())) {
                 throw new IllegalArgumentException("This order is not assigned to your brand partner hub.");
             }
@@ -307,6 +316,7 @@ public class PartnerOperationsService {
         }
         CustomerOrder saved = orderRepository.save(order);
         stockService.sync(saved);
+        stockService.requireDispatchAllocation(saved);
         return saved;
     }
 
@@ -321,6 +331,7 @@ public class PartnerOperationsService {
         if (!isAdmin) {
             dp = deliveryPartnerRepository.findByEmailIgnoreCase(actorEmail)
                     .orElseThrow(() -> new IllegalArgumentException("Delivery partner profile not found."));
+            if(!Boolean.TRUE.equals(dp.getActive())) throw new IllegalArgumentException("This delivery partner is paused.");
             if (!Objects.equals(order.getAssignedDeliveryPartnerId(), dp.getId())) {
                 throw new IllegalArgumentException("This order is not assigned to your delivery queue.");
             }
@@ -386,6 +397,7 @@ public class PartnerOperationsService {
         }
         CustomerOrder saved = orderRepository.save(order);
         stockService.sync(saved);
+        stockService.requireDispatchAllocation(saved);
         return saved;
     }
 
@@ -613,11 +625,33 @@ public class PartnerOperationsService {
         return false;
     }
 
+    /**
+     * An email may only carry the login of the partner being saved. Without this check, onboarding a
+     * partner with a staff or another partner's email replaced that account's role and password.
+     */
+    private void requireLoginFree(String email, String role, String currentPartnerEmail) {
+        if (email == null || email.isBlank()) throw new IllegalArgumentException("Email is required.");
+        String clean = email.trim().toLowerCase(Locale.ROOT);
+        adminUserRepository.findByEmailIgnoreCase(clean).ifPresent(existing -> {
+            boolean samePartner = role.equals(existing.getRole()) && clean.equalsIgnoreCase(currentPartnerEmail);
+            if (!samePartner) {
+                throw new IllegalArgumentException("This email already has a Luca Brasi login. Use a different email.");
+            }
+        });
+        if (currentPartnerEmail == null || !clean.equalsIgnoreCase(currentPartnerEmail)) {
+            boolean taken = "ROLE_BRAND_PARTNER".equals(role)
+                    ? brandPartnerRepository.findByEmailIgnoreCase(clean).isPresent()
+                    : deliveryPartnerRepository.findByEmailIgnoreCase(clean).isPresent();
+            if (taken) throw new IllegalArgumentException("A partner with this email already exists.");
+        }
+    }
+
     private void provisionPortalAccount(String email, String fullName, String rawPassword, String role, boolean active) {
         if (rawPassword.length() < 8) {
             throw new IllegalArgumentException("Portal password must be at least 8 characters.");
         }
         AdminUser user = adminUserRepository.findByEmailIgnoreCase(email).orElseGet(AdminUser::new);
+        if(user.getId()!=null&&!role.equals(user.getRole())) throw new IllegalArgumentException("This email already has a different Luca Brasi login.");
         user.setEmail(email.toLowerCase(Locale.ROOT));
         user.setFullName(fullName);
         user.setRole(role);

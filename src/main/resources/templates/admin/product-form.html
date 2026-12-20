@@ -29,6 +29,7 @@
         </div>
 
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <p>Choose the store's catalog below. Shared catalog products use the same stock pool across stores.</p>
 
         <section class="card">
           <h2>Product Details</h2>
@@ -38,6 +39,7 @@
             style="display: flex; flex-direction: column; gap: 16px"
           >
             <input type="hidden" name="id" th:value="${product.id}" />
+            <label class="field">Catalog / store<select name="catalogStoreId" required><option th:each="s:${stores}" th:value="${s.id}" th:text="${s.name} + ' · ' + ${s.dealType}" th:selected="${selectedStoreId == s.id}"></option></select></label>
 
             <div class="form-grid">
               <label class="field"
@@ -217,6 +219,27 @@
         </section>
 
         <section class="card" th:if="${product.id != null}">
+          <section id="inventory"><h2>Variant inventory</h2>
+          <p th:if="${product.demo}" class="alert alert-warn">Synthetic sample inventory. Purchases are disabled for this product.</p>
+          <p>Unassigned units: <strong th:text="${product.unassignedQuantity}"></strong>. Record actual counts for each SKU. Reserved units are held for checkout and cannot be removed.</p>
+          <div class="table-wrap"><table><thead><tr><th>SKU / options</th><th>Reserved</th><th>Available</th><th>Record physical count</th></tr></thead><tbody>
+          <tr th:each="v:${variants}"><td><strong th:text="${v.sku}"></strong><div th:text="${v.size}+' / '+${v.colour}"></div></td><td th:text="${v.reserved}"></td><td th:text="${v.available()}"></td><td>
+          <form th:action="@{/admin/products/{id}/inventory/count(id=${product.id})}" method="post" class="inline-form">
+            <input type="hidden" name="variantId" th:value="${v.id}"><input type="hidden" name="version" th:value="${v.version}"><input type="hidden" name="sku" th:value="${v.sku}"><input type="hidden" name="size" th:value="${v.size}"><input type="hidden" name="colour" th:value="${v.colour}">
+            <label class="field">On hand<input type="number" name="onHand" required th:min="${v.reserved}" max="1000000" th:value="${v.onHand}"></label>
+            <label class="field">Reason<input type="text" name="reason" required maxlength="300" placeholder="Stocktake or receipt reference"></label>
+            <label><input type="checkbox" name="active" value="true" th:checked="${v.active}">Sellable</label><button type="submit" class="btn btn-sm">Save count</button>
+          </form></td></tr></tbody></table></div>
+          <h3>Add a stocked size / colour</h3>
+          <form th:action="@{/admin/products/{id}/inventory/count(id=${product.id})}" method="post" class="form-grid">
+            <label class="field">Variant SKU<input type="text" name="sku" required maxlength="80" pattern="[A-Za-z0-9_-]+" placeholder="e.g. LB-SH-001-9-BLK"></label>
+            <label class="field">Size<select name="size" required><option th:each="s:${inventorySizes}" th:value="${s}" th:text="${s}"></option></select></label>
+            <label class="field">Colour<select name="colour" required><option th:each="c:${inventoryColours}" th:value="${c.name}" th:text="${c.name}"></option></select></label>
+            <label class="field">Counted units<input type="number" name="onHand" min="0" max="1000000" required value="0"></label>
+            <label class="field">Stocktake / receipt reference<input type="text" name="reason" required maxlength="300"></label><input type="hidden" name="active" value="true"><button type="submit" class="btn">Add variant</button>
+          </form>
+          <details><summary>Recent inventory changes</summary><div class="table-wrap"><table><thead><tr><th>Operation</th><th>Units</th><th>Actor</th><th>Reason</th></tr></thead><tbody><tr th:each="m:${inventoryMovements}"><td th:text="${m.operation}"></td><td th:text="${m.quantity}"></td><td th:text="${m.actor}"></td><td th:text="${m.reason}"></td></tr></tbody></table></div></details>
+          </section>
           <h2>Product photos &amp; video</h2>
           <p class="section-label">
             Add clear product angles, detail shots and an optional video. Choose

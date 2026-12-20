@@ -25,18 +25,20 @@ public class CatalogService {
     private final ProductMediaRepository mediaRepository;
     private final MediaStorageService mediaStorageService;
     private final ObjectMapper objectMapper;
+    private final com.lucabrasi.backend.inventory.InventoryService inventory;
 
     public CatalogService(
             CategoryRepository categoryRepository,
             ProductRepository productRepository,
             ProductMediaRepository mediaRepository,
             MediaStorageService mediaStorageService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,com.lucabrasi.backend.inventory.InventoryService inventory) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
         this.mediaRepository = mediaRepository;
         this.mediaStorageService = mediaStorageService;
         this.objectMapper = objectMapper;
+        this.inventory=inventory;
     }
 
     @Transactional(readOnly = true)
@@ -46,6 +48,15 @@ public class CatalogService {
                 : categoryRepository.findByActiveTrueOrderByDisplayOrderAscIdAsc();
     }
 
+    @Transactional
+    public Category createCategory(String name,String slug) {
+        if(name==null||name.isBlank()||name.length()>120||slug==null||slug.length()>80||!slug.matches("[a-z0-9]+(?:-[a-z0-9]+)*"))
+            throw new IllegalArgumentException("Enter a product type name and a lowercase URL slug.");
+        if(categoryRepository.findBySlugIgnoreCase(slug).isPresent()) throw new IllegalArgumentException("This product type already exists.");
+        Category c=new Category(); c.setName(name.strip()); c.setSlug(slug); c.setDescription(""); c.setDisplayOrder(100);
+        return categoryRepository.save(c);
+    }
+
     @Transactional(readOnly = true)
     public List<Product> listAllProductsForAdmin() {
         return productRepository.findAllByOrderByFeaturedDescIdAsc();
@@ -53,7 +64,8 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public List<Product> listStorefrontProducts(String categorySlugOrName, String query, String sort) {
-        List<Product> items = new ArrayList<>(productRepository.findByActiveTrueOrderByFeaturedDescIdAsc());
+        List<Product> items = new ArrayList<>(productRepository.findPublicPlatformProducts());
+        items.removeIf(p -> !Boolean.TRUE.equals(p.getCategory().getActive()) || p.getOwnerPartnerId()!=null);
         if (categorySlugOrName != null && !categorySlugOrName.isBlank() && !"all".equalsIgnoreCase(categorySlugOrName)) {
             String filter = categorySlugOrName.trim().toLowerCase(Locale.ROOT);
             items = new ArrayList<>(items.stream()
@@ -83,8 +95,9 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public Product getBySlug(String slug) {
-        return productRepository.findBySlugIgnoreCase(slug)
-                .orElseThrow(() -> new IllegalArgumentException("Product not found: " + slug));
+        return productRepository.findPublicPlatformProduct(slug)
+                .filter(p->Boolean.TRUE.equals(p.getActive()) && Boolean.TRUE.equals(p.getCategory().getActive()) && p.getOwnerPartnerId()==null)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND,"Product not found."));
     }
 
     @Transactional(readOnly = true)
@@ -95,7 +108,8 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public List<Product> relatedProducts(Product product) {
-        return productRepository.findByActiveTrueOrderByFeaturedDescIdAsc().stream()
+        return productRepository.findPublicPlatformProducts().stream()
+                .filter(p->Boolean.TRUE.equals(p.getCategory().getActive()) && p.getOwnerPartnerId()==null)
                 .filter(p -> !p.getId().equals(product.getId()))
                 .limit(4)
                 .toList();
@@ -103,6 +117,12 @@ public class CatalogService {
 
     @Transactional
     public Product saveProduct(Product product, Long categoryId) {
+        if(product.getId()==null) {product.setUnassignedQuantity(Math.max(0,product.getStockQuantity()));product.setStockQuantity(0);}
+        if(parseSizes(product.getSizesJson()).isEmpty() || parseColours(product.getColoursJson()).isEmpty())
+            throw new IllegalArgumentException("Enter valid sizes and colours before saving the product.");
+        if(product.getId()!=null) for(var v:inventory.variants(product.getId())) if(v.active()
+                &&(!parseSizes(product.getSizesJson()).contains(v.size())||parseColours(product.getColoursJson()).stream().noneMatch(c->c.name().equals(v.colour()))))
+            throw new IllegalArgumentException("Disable the stocked variant before removing its size or colour.");
         if (product.getPrice() == null || product.getMrp() == null || product.getPrice() <= 0 || product.getPrice() > product.getMrp()) {
             throw new IllegalArgumentException("Selling price must be > 0 and <= MRP.");
         }
@@ -172,6 +192,21 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public StorefrontDtos.ProductDto toDto(Product product) {
         List<ProductMedia> mediaItems = mediaRepository.findByProductIdOrderBySortOrderAscIdAsc(product.getId());
+        return toDto(product,mediaItems,inventory.publicVariants(List.of(product.getId())).getOrDefault(product.getId(),List.of()));
+    }
+
+    @Transactional(readOnly=true)
+    public java.util.Map<Long,StorefrontDtos.ProductDto> toDtos(List<Product> products) {
+        if(products.isEmpty()) return java.util.Map.of();
+        var media=mediaRepository.findByProductIdInOrderBySortOrderAscIdAsc(products.stream().map(Product::getId).distinct().toList())
+                .stream().collect(java.util.stream.Collectors.groupingBy(m->m.getProduct().getId()));
+        java.util.Map<Long,StorefrontDtos.ProductDto> result=new java.util.HashMap<>();
+        var variants=inventory.publicVariants(products.stream().map(Product::getId).distinct().toList());
+        for(Product p:products) result.computeIfAbsent(p.getId(),id->toDto(p,media.getOrDefault(id,List.of()),variants.getOrDefault(id,List.of())));
+        return result;
+    }
+
+    private StorefrontDtos.ProductDto toDto(Product product,List<ProductMedia> mediaItems,List<com.lucabrasi.backend.inventory.InventoryService.PublicVariant> variants) {
         List<String> gallery = new ArrayList<>();
         if (product.getPrimaryImageUrl() != null && !product.getPrimaryImageUrl().isBlank()) {
             gallery.add(product.getPrimaryImageUrl());
@@ -206,26 +241,29 @@ public class CatalogService {
                 parseSpecs(product.getSpecificationsJson()),
                 product.getMaterial(),
                 product.getCare(),
-                product.getStockQuantity(),
+                variants.stream().mapToInt(com.lucabrasi.backend.inventory.InventoryService.PublicVariant::available).sum(),
                 product.getRatingAvg(),
                 product.getReviewCount(),
-                Boolean.TRUE.equals(product.getFeatured())
+                Boolean.TRUE.equals(product.getFeatured()),
+                product.getInventoryStatus(),product.isDemo(),variants
         );
     }
 
     public List<String> parseSizes(String json) {
         try {
-            return objectMapper.readValue(json == null ? "[]" : json, new TypeReference<>() {});
+            List<String> values=objectMapper.readValue(json == null ? "[]" : json, new TypeReference<>() {});
+            return values==null?List.of():values.stream().filter(java.util.Objects::nonNull).toList();
         } catch (Exception e) {
-            return List.of("M", "L", "XL");
+            return List.of();
         }
     }
 
     public List<StorefrontDtos.ColourDto> parseColours(String json) {
         try {
-            return objectMapper.readValue(json == null ? "[]" : json, new TypeReference<>() {});
+            List<StorefrontDtos.ColourDto> values=objectMapper.readValue(json == null ? "[]" : json, new TypeReference<>() {});
+            return values==null?List.of():values.stream().filter(c->c!=null&&c.name()!=null&&c.hex()!=null).toList();
         } catch (Exception e) {
-            return List.of(new StorefrontDtos.ColourDto("Midnight", "#07162F"));
+            return List.of();
         }
     }
 

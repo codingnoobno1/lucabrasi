@@ -60,7 +60,7 @@
 
     # Spring Boot REST API, Razorpay webhook, Native Admin & Partner Portals, Media proxy & Health
     @backend_routes {
-        path /api/v1/* /admin /admin/* /brand-partner /brand-partner/* /delivery-partner /delivery-partner/* /media/* /actuator/health /actuator/health/*
+        path /api/v1/* /api/v2/* /admin /admin/* /brand-partner /brand-partner/* /delivery-partner /delivery-partner/* /media/* /actuator/health /actuator/health/*
     }
     handle @backend_routes {
         request_body {

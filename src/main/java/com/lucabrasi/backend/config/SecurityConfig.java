@@ -99,8 +99,11 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    public SecurityFilterChain adminSecurityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain adminSecurityFilterChain(HttpSecurity http,
+            com.lucabrasi.backend.repository.BrandPartnerRepository brands,
+            com.lucabrasi.backend.repository.DeliveryPartnerRepository riders) throws Exception {
         http
+            .addFilterBefore(new ActivePartnerSessionFilter(brands,riders),org.springframework.security.web.access.intercept.AuthorizationFilter.class)
             .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
             .headers(headers -> headers
                 .contentTypeOptions(Customizer.withDefaults())
@@ -109,7 +112,9 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/admin/login", "/admin/admin.css", "/admin/admin.js", "/admin/luca-brasi-monogram.svg", "/seed-media/**", "/favicon.ico", "/error").permitAll()
-                .requestMatchers("/admin/dispatch", "/admin/coverage", "/admin/customers", "/admin/messages", "/admin/payments")
+                .requestMatchers("/admin/stores", "/admin/stores/**").hasRole("ADMIN")
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/admin/brand-partners/**").hasRole("ADMIN")
+                .requestMatchers("/admin/dispatch", "/admin/coverage", "/admin/customers", "/admin/messages", "/admin/messages/**", "/admin/payments")
                     .hasAnyRole("ADMIN", "OPERATIONS")
                 .requestMatchers("/admin/settings", "/admin/settings/**").hasRole("ADMIN")
                 .requestMatchers("/admin/products", "/admin/products/**", "/admin/pricing", "/admin/pricing/**")

@@ -33,6 +33,7 @@ public class StorefrontApiController {
     private final EnquiryService enquiryService;
     private final PartnerOperationsService partnerOpsService;
     private final RazorpayGatewayService razorpayGatewayService;
+    private final com.lucabrasi.backend.store.StoreCatalogService stores;
 
     public StorefrontApiController(
             StoreSettingsService settingsService,
@@ -42,7 +43,7 @@ public class StorefrontApiController {
             ReviewService reviewService,
             EnquiryService enquiryService,
             PartnerOperationsService partnerOpsService,
-            RazorpayGatewayService razorpayGatewayService) {
+            RazorpayGatewayService razorpayGatewayService,com.lucabrasi.backend.store.StoreCatalogService stores) {
         this.settingsService = settingsService;
         this.catalogService = catalogService;
         this.couponService = couponService;
@@ -51,6 +52,7 @@ public class StorefrontApiController {
         this.enquiryService = enquiryService;
         this.partnerOpsService = partnerOpsService;
         this.razorpayGatewayService = razorpayGatewayService;
+        this.stores = stores;
     }
 
     @GetMapping("/health")
@@ -96,9 +98,11 @@ public class StorefrontApiController {
 
     @GetMapping("/products")
     public List<StorefrontDtos.ProductDto> products(
+            @RequestParam(required = false) String store,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String sort) {
+        if(store!=null&&!store.isBlank()) return stores.search(store,category,q,sort,null,null,null,null,null,0,48).items().stream().map(com.lucabrasi.backend.store.StoreCatalogService.ListingView::product).toList();
         return catalogService.listStorefrontProducts(category, q, sort).stream()
                 .map(catalogService::toDto)
                 .toList();

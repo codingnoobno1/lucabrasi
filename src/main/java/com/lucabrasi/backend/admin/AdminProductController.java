@@ -17,14 +17,18 @@ public class AdminProductController {
     private final CatalogService catalogService;
     private final ProductMediaRepository mediaRepository;
     private final AppProperties properties;
+    private final com.lucabrasi.backend.store.StoreCatalogService stores;
+    private final com.lucabrasi.backend.inventory.InventoryService inventory;
 
     public AdminProductController(
             CatalogService catalogService,
             ProductMediaRepository mediaRepository,
-            AppProperties properties) {
+            AppProperties properties,com.lucabrasi.backend.store.StoreCatalogService stores,com.lucabrasi.backend.inventory.InventoryService inventory) {
         this.catalogService = catalogService;
         this.mediaRepository = mediaRepository;
         this.properties = properties;
+        this.stores = stores;
+        this.inventory=inventory;
     }
 
     @GetMapping
@@ -36,8 +40,17 @@ public class AdminProductController {
         return "admin/products";
     }
 
+    @PostMapping("/categories/create")
+    public String createCategory(@RequestParam String name,@RequestParam String slug,RedirectAttributes ra) {
+        try {catalogService.createCategory(name,slug);ra.addFlashAttribute("success","Product type created.");}
+        catch(IllegalArgumentException ex) {ra.addFlashAttribute("error",ex.getMessage());}
+        return "redirect:/admin/products";
+    }
+
     @GetMapping("/new")
-    public String newProductForm(Model model) {
+    public String newProductForm(@RequestParam(defaultValue="1") Long catalogStoreId,Model model) {
+        model.addAttribute("stores",stores.adminStores());
+        model.addAttribute("selectedStoreId",catalogStoreId);
         Product product = new Product();
         product.setSizesJson("[\"S\",\"M\",\"L\",\"XL\"]");
         product.setColoursJson("[{\"name\":\"Midnight\",\"hex\":\"#07162F\"}]");
@@ -54,6 +67,14 @@ public class AdminProductController {
     @GetMapping("/{id}/edit")
     public String editProductForm(@PathVariable Long id, Model model) {
         Product product = catalogService.getById(id);
+        model.addAttribute("variants",inventory.variants(id));
+        model.addAttribute("inventoryMovements",inventory.movements(id));
+        model.addAttribute("inventorySizes",catalogService.parseSizes(product.getSizesJson()));
+        model.addAttribute("inventoryColours",catalogService.parseColours(product.getColoursJson()));
+        model.addAttribute("stores",stores.adminStores());
+        model.addAttribute("selectedStoreId",product.getOwnerPartnerId()==null?1L:stores.adminStores().stream()
+                .filter(s->s.partner!=null&&s.partner.getId().equals(product.getOwnerPartnerId())&&"PARTNER_CATALOG".equals(s.dealType))
+                .map(s->s.id).findFirst().orElse(-1L));
         model.addAttribute("activePage", "products");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
         model.addAttribute("product", product);
@@ -69,6 +90,7 @@ public class AdminProductController {
             @RequestParam String name,
             @RequestParam(required = false) String slug,
             @RequestParam Long categoryId,
+            @RequestParam(defaultValue="1") Long catalogStoreId,
             @RequestParam String description,
             @RequestParam Integer mrp,
             @RequestParam Integer price,
@@ -107,7 +129,7 @@ public class AdminProductController {
             product.setStockQuantity(Math.max(0, stockQuantity));
             product.setActive(active);
             product.setFeatured(featured);
-            Product saved = catalogService.saveProduct(product, categoryId);
+            Product saved = stores.saveProductForStore(product, categoryId,catalogStoreId);
             ra.addFlashAttribute("success", "Saved product " + saved.getName() + " (" + saved.getSkuCode() + ").");
             return "redirect:/admin/products/" + saved.getId() + "/edit";
         } catch (Exception ex) {

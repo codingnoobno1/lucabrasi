@@ -116,6 +116,7 @@
             /></svg
           ><span>Catalog studio</span></a
         >
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/stores}" th:classappend="${activePage == 'stores'} ? 'active'"><span>Stores &amp; deals</span></a>
         <span class="nav-label">Control</span>
         <a
           sec:authorize="hasAnyRole('ADMIN','OPERATIONS')"

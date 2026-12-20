@@ -46,6 +46,10 @@ public class OrderService {
     private final PaytmGatewayService paytmGatewayService;
     private final ObjectMapper objectMapper;
     private final StockService stockService;
+    private final com.lucabrasi.backend.store.StoreCatalogService storeCatalog;
+    private final CatalogService catalog;
+    private final com.lucabrasi.backend.inventory.InventoryService inventory;
+    private final org.springframework.transaction.support.TransactionTemplate checkoutTransactions;
 
     public OrderService(
             CustomerOrderRepository orderRepository,
@@ -56,7 +60,8 @@ public class OrderService {
             RazorpayGatewayService razorpayGatewayService,
             PaytmGatewayService paytmGatewayService,
             ObjectMapper objectMapper,
-            StockService stockService) {
+            StockService stockService,com.lucabrasi.backend.store.StoreCatalogService storeCatalog,CatalogService catalog,
+            com.lucabrasi.backend.inventory.InventoryService inventory,org.springframework.transaction.PlatformTransactionManager transactionManager) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.paymentEventRepository = paymentEventRepository;
@@ -66,18 +71,59 @@ public class OrderService {
         this.paytmGatewayService = paytmGatewayService;
         this.objectMapper = objectMapper;
         this.stockService = stockService;
+        this.storeCatalog = storeCatalog;
+        this.catalog = catalog;
+        this.inventory=inventory;
+        this.checkoutTransactions=new org.springframework.transaction.support.TransactionTemplate(transactionManager);
     }
 
-    @Transactional
     public StorefrontDtos.CreateOrderResponse createOrder(StorefrontDtos.CreateOrderRequest req) {
         return createOrder(req, null);
     }
 
-    @Transactional
+    private record CheckoutStart(CustomerOrder order,boolean initialize,String token) {
+        CheckoutStart(CustomerOrder order,boolean initialize) {this(order,initialize,order.getPaymentInitToken());}
+    }
+
     public StorefrontDtos.CreateOrderResponse createOrder(StorefrontDtos.CreateOrderRequest req, Long customerAccountId) {
+        CheckoutStart start;
+        try {start=checkoutTransactions.execute(status->prepareCheckout(req,customerAccountId));}
+        catch(org.springframework.dao.DataIntegrityViolationException collision) {
+            if(req.idempotencyKey()==null||req.idempotencyKey().isBlank()) throw collision;
+            start=checkoutTransactions.execute(status->prepareCheckout(req,customerAccountId));
+        }
+        CustomerOrder order=start.order();
+        final String initializationToken=start.token();
+        if(!start.initialize()) {
+            var paytm="PAYTM".equals(order.getPaymentProvider())&&canPay(order)&&"READY".equals(order.getPaymentInitState())
+                    ?paytmGatewayService.createTransaction(order.getProviderOrderId(),order.getTotalPaise()):null;
+            return response(order,paytm);
+        }
+        try {
+            // The reservation transaction is committed before either provider is contacted.
+            var razorpay="RAZORPAY".equals(order.getPaymentProvider())&&razorpayGatewayService.isConfigured()
+                    ?razorpayGatewayService.createOrder(order.getTotalPaise(),order.getOrderCode(),Map.of("order_code",order.getOrderCode(),"city",order.getCity())):null;
+            var paytm="PAYTM".equals(order.getPaymentProvider())?paytmGatewayService.createTransaction(order.getProviderOrderId(),order.getTotalPaise()):null;
+            CustomerOrder ready=checkoutTransactions.execute(status->{
+                var saved=orderRepository.findForPaymentUpdate(order.getId()).orElseThrow();
+                if(!java.util.Objects.equals(saved.getPaymentInitToken(),initializationToken)) return saved;
+                if(razorpay!=null) {saved.setRazorpayOrderId(razorpay.orderId());saved.setProviderOrderId(razorpay.orderId());}
+                saved.setPaymentInitState("READY");return orderRepository.save(saved);
+            });
+            return response(ready,paytm);
+        } catch(RuntimeException failure) {
+            checkoutTransactions.executeWithoutResult(status->{
+                var failed=orderRepository.findForPaymentUpdate(order.getId()).orElseThrow();
+                if(!"PAID".equals(failed.getPaymentStatus())&&java.util.Objects.equals(failed.getPaymentInitToken(),initializationToken)) {failed.setPaymentInitState("FAILED");inventory.release(failed,"RELEASED");}
+            });
+            throw new IllegalStateException("Payment could not be initialized. Try again shortly.");
+        }
+    }
+
+    private CheckoutStart prepareCheckout(StorefrontDtos.CreateOrderRequest req,Long customerAccountId) {
         String provider = req.paymentProvider() == null ? "RAZORPAY" : req.paymentProvider();
         if (!List.of("RAZORPAY", "PAYTM").contains(provider)) throw new IllegalArgumentException("Unsupported payment provider.");
-        if (req.items() == null || req.items().isEmpty()) {
+        if (req.items() == null || req.items().isEmpty() || req.items().size()>20) {
             throw new IllegalArgumentException("Order must contain at least one product item.");
         }
 
@@ -85,20 +131,31 @@ public class OrderService {
         if (req.idempotencyKey() != null && !req.idempotencyKey().isBlank()) {
             var existing = orderRepository.findByIdempotencyKey(req.idempotencyKey().trim());
             if (existing.isPresent()) {
-                CustomerOrder prev = existing.get();
+                CustomerOrder prev = orderRepository.findForPaymentUpdate(existing.get().getId()).orElseThrow();
+                entityManager.refresh(prev,LockModeType.PESSIMISTIC_WRITE);
                 if (!java.util.Objects.equals(customerAccountId, prev.getCustomerAccountId())
                         || !provider.equals(prev.getPaymentProvider())
+                        || !sameCheckout(prev,req)
                         || !req.customerEmail().trim().equalsIgnoreCase(prev.getCustomerEmail())
                         || !req.customerPhone().trim().equals(prev.getCustomerPhone())) {
                     throw new IllegalArgumentException("Idempotency key does not match this checkout.");
                 }
-                PaymentDtos.PaytmCheckout checkout = "PAYTM".equals(provider) && canPay(prev)
-                        ? paytmGatewayService.createTransaction(prev.getProviderOrderId(), prev.getTotalPaise()) : null;
-                return response(prev, checkout);
+                if("PAID".equals(prev.getPaymentStatus())||"CANCELLED".equals(prev.getFulfillmentStatus())||"REJECTED".equals(prev.getAcceptanceStatus())) return new CheckoutStart(prev,false);
+                if(prev.getCreatedAt().isBefore(java.time.Instant.now().minusSeconds(2700))) throw new IllegalArgumentException("This checkout expired. Start a new checkout.");
+                inventory.reserve(prev);
+                boolean ready="READY".equals(prev.getPaymentInitState())&&("PAYTM".equals(provider)||prev.getRazorpayOrderId()!=null);
+                boolean initializing="INITIALIZING".equals(prev.getPaymentInitState())&&prev.getPaymentInitStartedAt()!=null&&prev.getPaymentInitStartedAt().isAfter(java.time.Instant.now().minusSeconds(120));
+                if(ready||initializing) return new CheckoutStart(prev,false);
+                prev.setPaymentInitState("INITIALIZING");prev.setPaymentInitStartedAt(java.time.Instant.now());
+                prev.setPaymentInitToken(UUID.randomUUID().toString());
+                return new CheckoutStart(prev,true);
             }
         }
 
         if ("PAYTM".equals(provider) && !paytmGatewayService.isConfigured()) throw new IllegalStateException("PAYMENT_NOT_CONFIGURED");
+        var attributes=org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        String clientIp=attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet?servlet.getRequest().getRemoteAddr():"direct-service";
+        inventory.admit(req.customerEmail().trim(),clientIp);
         StoreSettings settings = settingsService.get();
         CustomerOrder order = new CustomerOrder();
         order.setCustomerAccountId(customerAccountId);
@@ -127,17 +184,26 @@ public class OrderService {
             }
             Product product = productRepository.findBySlugIgnoreCase(line.productSlug())
                     .filter(p -> Boolean.TRUE.equals(p.getActive()))
+                    .filter(p -> Boolean.TRUE.equals(p.getCategory().getActive()))
                     .orElseThrow(() -> new IllegalArgumentException("Product unavailable: " + line.productSlug()));
 
-            int wanted = requested.merge(product.getId(), line.quantity(), Integer::sum);
-            if (wanted > product.getStockQuantity()) {
-                throw new IllegalArgumentException("Not enough stock for " + product.getName()
-                        + " (" + product.getStockQuantity() + " left).");
+            if (line.size()==null || line.colour()==null || !catalog.parseSizes(product.getSizesJson()).contains(line.size().trim())
+                    || catalog.parseColours(product.getColoursJson()).stream().noneMatch(c->c.name().equals(line.colour().trim()))) {
+                throw new IllegalArgumentException("Choose an available size and colour for " + product.getName());
             }
+            var listing=storeCatalog.checkoutListing(line.listingId(),product);
+            if(order.getStoreId()!=null&&!order.getStoreId().equals(listing.store.getId())) throw new IllegalArgumentException("Checkout can contain products from only one store.");
+            if(!storeCatalog.serves(listing.store,order.getPincode())) throw new IllegalArgumentException("This store does not deliver to that PIN code.");
+            order.setStoreId(listing.store.getId());
+            order.setStoreName(listing.store.getName());
+            order.setStoreDealVersion(listing.store.getDealVersion());
+            order.setCommissionPercent(listing.store.getCommissionPercent());
 
             OrderItem item = new OrderItem();
             item.setOrder(order);
             item.setProductId(product.getId());
+            item.setListingId(listing.id);
+            item.setVariantId(line.variantId());
             item.setProductSku(product.getSkuCode());
             item.setProductName(product.getName());
             item.setProductSlug(product.getSlug());
@@ -171,26 +237,24 @@ public class OrderService {
         order.setDeliveryPaise(deliveryRupees * 100L);
         order.setTotalPaise(totalRupees * 100L);
 
-        PaymentDtos.PaytmCheckout checkout = null;
-        if ("RAZORPAY".equals(provider) && razorpayGatewayService.isConfigured()) {
-            var providerOrder = razorpayGatewayService.createOrder(order.getTotalPaise(), order.getOrderCode(),
-                    Map.of("order_code", order.getOrderCode(), "city", order.getCity()));
-            order.setRazorpayOrderId(providerOrder.orderId());
-            order.setProviderOrderId(providerOrder.orderId());
-        } else if ("PAYTM".equals(provider)) {
-            order.setProviderOrderId(order.getOrderCode());
-            checkout = paytmGatewayService.createTransaction(order.getProviderOrderId(), order.getTotalPaise());
-        }
-        return response(orderRepository.save(order), checkout);
+        order.setPaymentInitState("INITIALIZING");order.setPaymentInitStartedAt(java.time.Instant.now());
+        order.setPaymentInitToken(UUID.randomUUID().toString());
+        if("PAYTM".equals(provider)) order.setProviderOrderId(order.getOrderCode());
+        orderRepository.saveAndFlush(order);
+        inventory.reserve(order);
+        return new CheckoutStart(order,true);
     }
 
+    private static String startToken(CustomerOrder order) {return order.getPaymentInitToken();}
+
     private boolean canPay(CustomerOrder order) {
-        return List.of("PENDING", "FAILED").contains(order.getPaymentStatus())
+        return "HELD".equals(order.getInventoryState()) && order.getReservationExpiresAt()!=null && order.getReservationExpiresAt().isAfter(java.time.Instant.now())
+                && List.of("PENDING", "FAILED").contains(order.getPaymentStatus())
                 && !"CANCELLED".equals(order.getFulfillmentStatus()) && !"REJECTED".equals(order.getAcceptanceStatus());
     }
 
     private StorefrontDtos.CreateOrderResponse response(CustomerOrder order, PaymentDtos.PaytmCheckout checkout) {
-        boolean configured = canPay(order) && ("PAYTM".equals(order.getPaymentProvider())
+        boolean configured = "READY".equals(order.getPaymentInitState()) && canPay(order) && ("PAYTM".equals(order.getPaymentProvider())
                 ? checkout != null : razorpayGatewayService.isConfigured() && order.getRazorpayOrderId() != null);
         return new StorefrontDtos.CreateOrderResponse(order.getOrderCode(), configured,
                 configured && "RAZORPAY".equals(order.getPaymentProvider()) ? razorpayGatewayService.keyId() : null,
@@ -198,7 +262,7 @@ public class OrderService {
                 order.getDiscountRupees(), order.getDeliveryRupees(), order.getTotalRupees(), order.getCouponCode(),
                 configured ? "Complete secure payment using " + order.getPaymentProvider() + " checkout."
                         : ("PAID".equals(order.getPaymentStatus()) ? "Payment already verified." : "Order recorded; online checkout is unavailable."),
-                order.getPaymentProvider(), order.getPaymentStatus(), checkout);
+                order.getPaymentProvider(), order.getPaymentStatus(), checkout,order.getInventoryState(),order.getReservationExpiresAt()==null?null:order.getReservationExpiresAt().toString());
     }
 
     @Transactional
@@ -237,7 +301,7 @@ public class OrderService {
             stockService.sync(order);
         }
         return new StorefrontDtos.VerifyPaymentResponse(true, order.getOrderCode(), "PAID",
-                "Payment verified & order " + order.getOrderCode() + " confirmed.");
+                order.hasStockShortage()?"Payment received. Inventory needs operations review.":"Payment verified & order " + order.getOrderCode() + " confirmed.",order.getInventoryState());
     }
 
     @Transactional
@@ -399,7 +463,11 @@ public class OrderService {
     @Transactional
     public CustomerOrder updateFulfillment(Long orderId, String paymentStatus, String fulfillmentStatus,
                                            String courierName, String trackingNumber, String trackingUrl) {
-        CustomerOrder order = getOrder(orderId);
+        CustomerOrder order = orderRepository.findForPaymentUpdate(orderId).orElseThrow(()->new IllegalArgumentException("Order not found."));
+        if("CANCELLED".equalsIgnoreCase(fulfillmentStatus) && List.of("SHIPPED","IN_TRANSIT","DELIVERED").contains(order.getFulfillmentStatus()))
+            throw new IllegalArgumentException("Dispatched orders require return handling rather than cancellation.");
+        if("DELIVERED".equals(order.getFulfillmentStatus()) && fulfillmentStatus!=null && !fulfillmentStatus.isBlank() && !"DELIVERED".equalsIgnoreCase(fulfillmentStatus))
+            throw new IllegalArgumentException("Delivered orders cannot be reopened through fulfillment settings.");
         if (paymentStatus != null && !paymentStatus.isBlank()) {
             order.setPaymentStatus(paymentStatus.trim().toUpperCase(Locale.ROOT));
         }
@@ -411,8 +479,34 @@ public class OrderService {
         order.setTrackingUrl(trackingUrl != null && !trackingUrl.isBlank() ? trackingUrl.trim() : null);
         CustomerOrder saved = orderRepository.save(order);
         stockService.sync(saved);
+        stockService.requireDispatchAllocation(saved);
         return saved;
     }
+
+    @Transactional
+    public CustomerOrder retryStock(Long id) {
+        CustomerOrder order=orderRepository.findForPaymentUpdate(id).orElseThrow(()->new IllegalArgumentException("Order not found."));
+        stockService.retry(order);
+        return order;
+    }
+
+    private boolean sameCheckout(CustomerOrder order,StorefrontDtos.CreateOrderRequest request) {
+        if(!checkoutText(order.getShippingAddress()).equals(checkoutText(request.shippingAddress()))
+                || !checkoutText(order.getPincode()).equals(checkoutText(request.pincode()))
+                || !checkoutText(order.getCouponCode()).equalsIgnoreCase(checkoutText(request.couponCode()))) return false;
+        var remaining=new java.util.ArrayList<>(order.getItems());
+        for(var line:request.items()) {
+            var match=remaining.stream().filter(item->item.getProductSlug().equals(line.productSlug())
+                    && item.getSize().equals(checkoutText(line.size())) && item.getColour().equals(checkoutText(line.colour()))
+                    && item.getQuantity()==line.quantity()
+                    && (line.listingId()!=null?line.listingId().equals(item.getListingId()):Long.valueOf(1).equals(order.getStoreId())))
+                    .findFirst();
+            if(match.isEmpty()) return false;
+            remaining.remove(match.get());
+        }
+        return remaining.isEmpty();
+    }
+    private static String checkoutText(String value) { return value==null?"":value.strip(); }
 
     private String digitsOnly(String input) {
         return input == null ? "" : input.replaceAll("\\D", "");

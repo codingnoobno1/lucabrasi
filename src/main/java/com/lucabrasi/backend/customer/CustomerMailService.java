@@ -8,7 +8,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class CustomerMailService {
     private final CustomerAuthProperties properties;
-    public CustomerMailService(CustomerAuthProperties properties) { this.properties = properties; }
+    private final OutgoingMailBudget budget;
+    public CustomerMailService(CustomerAuthProperties properties,OutgoingMailBudget budget) { this.properties = properties; this.budget=budget; }
     private JavaMailSenderImpl smtpSender() {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(properties.getSmtpHost());
@@ -26,10 +27,35 @@ public class CustomerMailService {
         return sender;
     }
 
+    public boolean isConfigured() {
+        return properties.getSmtpUsername() != null && !properties.getSmtpUsername().isBlank()
+                && properties.getFromAddress() != null && !properties.getFromAddress().isBlank();
+    }
+
+    /** Plain-text email. Returns false, without throwing or logging details, when it could not be sent. */
+    public boolean sendPlain(String email, String subject, String text) {
+        if (!isConfigured()) return false;
+        if (!budget.acquire(false)) return false;
+        try {
+            JavaMailSenderImpl sender = smtpSender();
+            var mail = sender.createMimeMessage();
+            var helper = new MimeMessageHelper(mail, StandardCharsets.UTF_8.name());
+            helper.setFrom(properties.getFromAddress(), "Luca Brasi International");
+            helper.setTo(email);
+            helper.setSubject(subject);
+            helper.setText(text);
+            sender.send(mail);
+            return true;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
     /** Returns false, without throwing, when the code could not be emailed. */
     public boolean sendDeliveryCode(String email, String orderCode, String code) {
         if (properties.getSmtpUsername() == null || properties.getSmtpUsername().isBlank()
                 || properties.getFromAddress() == null || properties.getFromAddress().isBlank()) return false;
+        if (!budget.acquire(false)) return false;
         try {
             JavaMailSenderImpl sender = smtpSender();
             var mail = sender.createMimeMessage();
@@ -47,6 +73,8 @@ public class CustomerMailService {
     }
 
     public void sendCode(String email, String code) {
+        if (!budget.acquire(true)) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Email is busy. Please try again shortly.");
         JavaMailSenderImpl sender = smtpSender();
         try {
             var mail = sender.createMimeMessage();
