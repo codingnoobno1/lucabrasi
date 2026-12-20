@@ -42,6 +42,11 @@ class CustomerAccountIntegrationTest {
     @Autowired com.lucabrasi.backend.customer.CustomerAccountService accounts;
     @MockitoBean CustomerMailService mail;
     private final ConcurrentHashMap<String,String> codes=new ConcurrentHashMap<>();
+    private static final String PASSWORD="Customer test password 123!";
+    private java.util.Map<String,String> registration(String name) {
+        return java.util.Map.of("fullName",name,"phone","9876543210","password",PASSWORD,"confirmPassword",PASSWORD,
+                "address","42 Test Street","city","Yamuna Nagar","state","Haryana","pincode","135001","landmark","Test Library");
+    }
     @BeforeEach void setup() {
         jdbc.update("DELETE FROM customer_orders WHERE customer_account_id IS NOT NULL");
         jdbc.update("DELETE FROM customer_sessions");
@@ -52,8 +57,10 @@ class CustomerAccountIntegrationTest {
         doAnswer(invocation->{codes.put(invocation.getArgument(0),invocation.getArgument(1));return null;}).when(mail).sendCode(anyString(),anyString());
     }
     private String send(String email, boolean register) throws Exception {
+        var body=new java.util.HashMap<String,Object>();body.put("email",email);body.put("register",register);
+        if(register) body.put("registration",registration("Test Customer"));
         var response=mvc.perform(post("/api/v1/customer/code").with(csrf()).contentType("application/json")
-            .content(mapper.writeValueAsString(java.util.Map.of("email",email,"fullName","Test Customer","register",register))))
+            .content(mapper.writeValueAsString(body)))
             .andExpect(status().isOk()).andReturn().getResponse();
         assertThat(response.getContentAsString()).doesNotContain(codes.get(email.toLowerCase()));
         return mapper.readTree(response.getContentAsString()).path("challengeId").asText();
@@ -70,6 +77,7 @@ class CustomerAccountIntegrationTest {
         String challenge=send("buyer@example.test",true);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM customer_accounts",Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT code_hash FROM customer_email_challenges WHERE id=?",String.class,challenge)).doesNotContain(codes.get("buyer@example.test"));
+        assertThat(jdbc.queryForObject("SELECT registration_json FROM customer_email_challenges WHERE id=?",String.class,challenge)).doesNotContain(PASSWORD,"confirmPassword");
         Cookie cookie=verify("buyer@example.test",challenge);
         assertThat(jdbc.queryForObject("SELECT token_hash FROM customer_sessions",String.class)).isNotEqualTo(cookie.getValue());
         mvc.perform(get("/api/v1/customer/me").cookie(cookie)).andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Test Customer"));
@@ -105,7 +113,8 @@ class CustomerAccountIntegrationTest {
         mvc.perform(post("/api/v1/customer/verify").with(csrf()).contentType("application/json")
             .content(mapper.writeValueAsString(java.util.Map.of("challengeId",challenge,"code",code)))).andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/customer/code").with(csrf()).contentType("application/json")
-            .content("{\"email\":\"attempt@example.test\",\"register\":true,\"fullName\":\"Test\"}")).andExpect(status().isTooManyRequests());
+            .content(mapper.writeValueAsString(java.util.Map.of("email","attempt@example.test","register",true,"registration",registration("Test")))))
+            .andExpect(status().isTooManyRequests());
         jdbc.update("UPDATE customer_auth_limits SET last_requested_at=?",Timestamp.from(Instant.now().minusSeconds(61)));
         String replacement=send("attempt@example.test",true);
         jdbc.update("UPDATE customer_email_challenges SET expires_at=? WHERE id=?",Timestamp.from(Instant.now().minusSeconds(1)),replacement);
@@ -118,7 +127,25 @@ class CustomerAccountIntegrationTest {
         mvc.perform(post("/api/v1/customer/code").with(csrf()).contentType("application/json").content("{\"email\":\"bad\",\"register\":true,\"fullName\":\"Test\"}")).andExpect(status().isBadRequest());
         String challenge=send("unknown@example.test",false);
         mvc.perform(post("/api/v1/customer/verify").with(csrf()).contentType("application/json")
-            .content(mapper.writeValueAsString(java.util.Map.of("challengeId",challenge,"code",codes.get("unknown@example.test"))))).andExpect(status().isBadRequest());
+            .content(mapper.writeValueAsString(java.util.Map.of("challengeId",challenge,"code",codes.get("unknown@example.test")))))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REGISTRATION_REQUIRED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM customer_accounts",Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT consumed_at IS NULL FROM customer_email_challenges WHERE id=?",Boolean.class,challenge)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM customer_sessions",Integer.class)).isZero();
+        mvc.perform(post("/api/v1/customer/verify").with(csrf()).contentType("application/json")
+            .content(mapper.writeValueAsString(java.util.Map.of("challengeId",challenge,"code",codes.get("unknown@example.test"),"registration",registration("New Buyer")))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("New Buyer"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM customer_accounts",Integer.class)).isEqualTo(1);
+        mvc.perform(post("/api/v1/customer/verify").with(csrf()).contentType("application/json")
+            .content(mapper.writeValueAsString(java.util.Map.of("challengeId",challenge,"code",codes.get("unknown@example.test"),"registration",registration("Replay")))))
+            .andExpect(status().isBadRequest());
+    }
+    @Test void unverifiedUnknownEmailCannotCreateAccountEvenWithName() throws Exception {
+        String challenge=send("unverified@example.test",false), code=codes.get("unverified@example.test");
+        String wrong=code.equals("000000")?"111111":"000000";
+        mvc.perform(post("/api/v1/customer/verify").with(csrf()).contentType("application/json")
+            .content(mapper.writeValueAsString(java.util.Map.of("challengeId",challenge,"code",wrong,"registration",registration("Unverified")))))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").doesNotExist());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM customer_accounts",Integer.class)).isZero();
     }
     @Test
@@ -129,7 +156,47 @@ class CustomerAccountIntegrationTest {
         String header=mapper.readTree(response.getContentAsString()).path("headerName").asText();
         assertThat(response.getCookie("LBI-CUSTOMER-XSRF")).isNotNull();
         mvc.perform(post("/api/v1/customer/code").cookie(response.getCookie("LBI-CUSTOMER-XSRF")).header(header,token)
-            .contentType("application/json").content("{\"email\":\"realcsrf@example.test\",\"register\":true,\"fullName\":\"Test\"}")).andExpect(status().isOk());
+            .contentType("application/json").content(mapper.writeValueAsString(java.util.Map.of("email","realcsrf@example.test","register",true,"registration",registration("Test")))))
+            .andExpect(status().isOk());
+    }
+    @Test void passwordLoginRequiresEmailVerificationAndReturnsSavedDetailsWithoutCredentials() throws Exception {
+        String email="password@example.test",challenge=send(email,true);
+        String body=mapper.writeValueAsString(java.util.Map.of("email",email,"password",PASSWORD));
+        mvc.perform(post("/api/v1/customer/login").with(csrf()).contentType("application/json").content(body)).andExpect(status().isUnauthorized());
+        verify(email,challenge);
+        assertThat(jdbc.queryForObject("SELECT password_hash FROM customer_accounts WHERE email=?",String.class,email)).startsWith("$2").doesNotContain(PASSWORD);
+        assertThat(jdbc.queryForObject("SELECT registration_json FROM customer_email_challenges WHERE id=?",String.class,challenge)).isNull();
+        mvc.perform(post("/api/v1/customer/login").contentType("application/json").content(body)).andExpect(status().isForbidden());
+        var response=mvc.perform(post("/api/v1/customer/login").with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value("9876543210"))
+            .andExpect(jsonPath("$.address").value("42 Test Street")).andExpect(jsonPath("$.pincode").value("135001"))
+            .andExpect(jsonPath("$.landmark").value("Test Library")).andExpect(jsonPath("$.password").doesNotExist())
+            .andExpect(jsonPath("$.passwordHash").doesNotExist()).andReturn().getResponse();
+        mvc.perform(get("/api/v1/customer/me").cookie(response.getCookie("__Host-lbi_customer")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.city").value("Yamuna Nagar"));
+        var wrong=mvc.perform(post("/api/v1/customer/login").with(csrf()).contentType("application/json")
+            .content(mapper.writeValueAsString(java.util.Map.of("email",email,"password","incorrect-password"))))
+            .andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
+        var unknown=mvc.perform(post("/api/v1/customer/login").with(csrf()).contentType("application/json")
+            .content(mapper.writeValueAsString(java.util.Map.of("email","absent@example.test","password","incorrect-password"))))
+            .andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
+        assertThat(wrong).isEqualTo(unknown);
+    }
+    @Test void registrationRejectsInvalidDetailsAndMismatchedPasswordBeforeSending() throws Exception {
+        var details=new java.util.HashMap<>(registration("Test Buyer"));details.put("confirmPassword","different-password");
+        mvc.perform(post("/api/v1/customer/code").with(csrf()).contentType("application/json")
+            .content(mapper.writeValueAsString(java.util.Map.of("email","invalid@example.test","register",true,"registration",details))))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Passwords do not match."));
+        details.put("confirmPassword",PASSWORD);details.put("pincode","000000");
+        mvc.perform(post("/api/v1/customer/code").with(csrf()).contentType("application/json")
+            .content(mapper.writeValueAsString(java.util.Map.of("email","invalid@example.test","register",true,"registration",details))))
+            .andExpect(status().isBadRequest());
+        assertThat(codes).isEmpty();assertThat(jdbc.queryForObject("SELECT count(*) FROM customer_accounts",Integer.class)).isZero();
+    }
+    @Test void passwordLoginIsRateLimitedPerEmail() throws Exception {
+        String body=mapper.writeValueAsString(java.util.Map.of("email","limited@example.test","password",PASSWORD));
+        for(int i=0;i<20;i++) mvc.perform(post("/api/v1/customer/login").with(csrf()).contentType("application/json").content(body)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/customer/login").with(csrf()).contentType("application/json").content(body)).andExpect(status().isTooManyRequests());
     }
     @Test void orderHistoryUsesAccountOwnershipNotSubmittedEmailAndExpiredSessionsFail() throws Exception {
         Cookie a=verify("a@example.test",send("a@example.test",true));

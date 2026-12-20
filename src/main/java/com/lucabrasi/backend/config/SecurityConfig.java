@@ -75,7 +75,7 @@ public class SecurityConfig {
                     response.getWriter().write("{\"error\":\"Security check failed. Refresh and try again.\"}");
                 }))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/v1/customer/config", "/api/v1/customer/csrf", "/api/v1/customer/code", "/api/v1/customer/verify").permitAll()
+                .requestMatchers("/api/v1/customer/config", "/api/v1/customer/csrf", "/api/v1/customer/code", "/api/v1/customer/verify", "/api/v1/customer/login").permitAll()
                 .anyRequest().hasRole("CUSTOMER"));
         return http.build();
     }

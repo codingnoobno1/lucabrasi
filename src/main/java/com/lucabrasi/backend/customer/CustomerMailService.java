@@ -81,14 +81,16 @@ public class CustomerMailService {
             var helper = new MimeMessageHelper(mail, true, StandardCharsets.UTF_8.name());
             helper.setFrom(properties.getFromAddress(), "Luca Brasi International");
             helper.setTo(email);
-            helper.setSubject("Verify your Luca Brasi account");
+            String requestedAt=java.time.format.DateTimeFormatter.ofPattern("dd MMM uuuu HH:mm:ss 'UTC'",java.util.Locale.ENGLISH)
+                    .withZone(java.time.ZoneOffset.UTC).format(java.time.Instant.now());
+            helper.setSubject("Luca Brasi email verification — " + requestedAt);
             helper.setText("Your Luca Brasi verification code is " + code
-                    + ". It expires in 10 minutes. Do not share this code. If you did not request it, ignore this email.",
+                    + ". Requested " + requestedAt + ". It expires in 10 minutes. Only the newest requested code works. Do not share this code. If you did not request it, ignore this email.",
                     "<div style='font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:32px;color:#142d50'>"
                     + "<p style='letter-spacing:2px'>LUCA BRASI INTERNATIONAL</p><h1>Verify your email</h1>"
                     + "<p>Use this code to create your account or sign in:</p>"
-                    + "<p style='font-size:32px;letter-spacing:8px;font-weight:bold'>" + code + "</p>"
-                    + "<p>This code expires in 10 minutes and can be used once.</p>"
+                    + "<p style='font-family:monospace;font-size:32px;letter-spacing:3px;font-weight:bold'>" + code + "</p>"
+                    + "<p>Requested " + requestedAt + ". This code expires in 10 minutes and can be used once. Only your newest requested code works.</p>"
                     + "<p>Never share your code. We will not ask for it by phone or message.</p>"
                     + "<p>If you did not request this, you can safely ignore this email.</p></div>");
             sender.send(mail);

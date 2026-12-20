@@ -22,6 +22,11 @@ public class CustomerAuthLimits {
     }
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean allowVerify(String ip) { return take("verify-ip:" + ip, 120, 0, Instant.now()); }
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean allowPasswordLogin(String email,String ip) {
+        Instant now=Instant.now();
+        return take("password-ip:"+ip,120,0,now) && take("password-email:"+email,20,0,now);
+    }
     private boolean take(String source, int max, int cooldown, Instant now) {
         Instant start = now.truncatedTo(ChronoUnit.HOURS);
         String key = crypto.digest("limit:" + source);
