@@ -25,7 +25,11 @@ The SMTP Entra identity has the custom role "Luca Brasi SMTP Sender" scoped only
 
 SMTP host smtp.azurecomm.net, port 587, STARTTLS required, with certificate hostname verification. Authentication from the production VM was checked without sending an email.
 
-The initial sender is DoNotReply at the Azure-managed azurecomm.net domain. Azure-managed sending is limited to 10 emails/hour; higher volume requires a verified custom domain and appropriate quota. See https://learn.microsoft.com/en-us/azure/communication-services/concepts/service-limits#email and https://learn.microsoft.com/en-us/azure/communication-services/quickstarts/email/send-email-smtp/smtp-authentication.
+The sender address remains DoNotReply at the Azure-managed azurecomm.net domain. At the owner's request, its Azure sender resource display name was changed from `DoNotReply` to `Luca Brasi International`. The application already supplies this same name in its From header; the provider configuration now matches. The ARM template now declares this branding too. No application rollout, sender-address change or new resource was needed. Azure readback and ARM template validation succeeded; no real test email was sent during this configuration change.
+
+Custom-domain setup was deferred by the owner. Public DNS currently returns NXDOMAIN for `lucabrasiinternational.com`; do not claim that a branded address exists or that inbox placement is fixed. The existing Azure domain's Domain/SPF/DKIM/DKIM2/DMARC verification states were all `Verified` during this check. Display-name branding does not change sender authentication or guarantee inbox placement.
+
+Azure-managed sending is limited to 10 emails/hour; higher volume requires a verified custom domain and appropriate quota. See https://learn.microsoft.com/en-us/azure/communication-services/concepts/service-limits#email and https://learn.microsoft.com/en-us/azure/communication-services/quickstarts/email/send-email-smtp/smtp-authentication.
 
 ## Server configuration
 

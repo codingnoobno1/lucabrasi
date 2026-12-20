@@ -17,6 +17,10 @@
       "type": "string",
       "defaultValue": "lucabrasi-customer-otp"
     },
+    "senderDisplayName": {
+      "type": "string",
+      "defaultValue": "Luca Brasi International"
+    },
     "dataLocation": {
       "type": "string",
       "defaultValue": "India"
@@ -42,6 +46,18 @@
       ],
       "properties": {
         "domainManagement": "AzureManaged"
+      }
+    },
+    {
+      "type": "Microsoft.Communication/emailServices/domains/senderUsernames",
+      "apiVersion": "2025-09-01",
+      "name": "[concat(parameters('emailServiceName'), '/AzureManagedDomain/donotreply')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Communication/emailServices/domains', parameters('emailServiceName'), 'AzureManagedDomain')]"
+      ],
+      "properties": {
+        "username": "DoNotReply",
+        "displayName": "[parameters('senderDisplayName')]"
       }
     },
     {
