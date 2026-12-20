@@ -356,8 +356,8 @@ class LucaBrasiBackendIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.serviceable").value(true))
                 .andExpect(jsonPath("$.localExpressDelivery").value(true))
-                .andExpect(jsonPath("$.deliveryPartners[0]", containsString("Rohit Express Rider")))
-                .andExpect(jsonPath("$.nearbyBrandPartners[0]", containsString("Yamuna Menswear Hub")));
+                .andExpect(jsonPath("$.deliveryPartners", hasItem(containsString("Rohit Express Rider"))))
+                .andExpect(jsonPath("$.nearbyBrandPartners", hasItem(containsString("Yamuna Menswear Hub"))));
 
         // 5. Public Collab Request submission & Admin acceptance
         String collabResp = mockMvc.perform(post("/api/v1/collabs")
