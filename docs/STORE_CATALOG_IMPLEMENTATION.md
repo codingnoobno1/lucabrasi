@@ -1,6 +1,6 @@
 # Store catalog implementation and rollout
 
-Implemented locally on `codex/store-catalog` in the backend and storefront repositories. No commit, push or Azure rollout was performed. Existing onboarding/Message Studio draft changes were preserved and integrated into verification.
+Deployed to Azure on 2026-12-20 from `codex/store-catalog` in both repositories. Existing onboarding/Message Studio draft changes were preserved and included. The verified application images are backend `sha-2edc1aaa380c` and storefront `sha-485db4020051`.
 
 ## What is implemented
 
@@ -31,7 +31,7 @@ The storefront uses the `/api/v1` aliases so the existing Azure Caddy `/api/v1/*
 
 ## Migrations and data integrity
 
-Deploy V9 (the existing Message Studio draft), V10 (stores/listings/ownership/order snapshots/allocation quantities) and V11 (shared mail budget) together with their matching code. Flyway applies them on startup.
+Deploy V9 (the existing Message Studio draft), V10 (stores/listings/ownership/order snapshots/allocation quantities), V11 (shared mail budget), and V12 (variant inventory and reservations) with their matching code. Flyway applies them on startup. Production migrated from schema 7 to 12.
 
 V10 creates a platform store for existing products and historical orders. Existing business partners do not automatically become public stores, and old dispatch assignments are not treated as proof of product ownership. Existing orders marked `NOT_TRACKED` retain that legacy inventory policy. For already tracked historical orders, deduction quantities are initialized from the old recorded order state; physical inventory reconciliation is still necessary if legacy records were already inconsistent.
 
@@ -46,13 +46,21 @@ Store ownership is immutable through the admin form. Database uniqueness, foreig
 - Commission is snapshotted for accounting. Gateway funds are not automatically split or redirected to partners, and no partner payout automation was introduced.
 - Existing platform courier coverage is preserved for the platform store. Main Admin must enter truthful partner-store coverage; there is no external carrier serviceability integration in this change.
 
-## Verification
+## Verification and production rollout
 
-- 75 backend tests pass, including the six originally failing audit regressions, store/deal/coverage isolation, inventory retry, dispatched-order protection, MFA scope and concurrent shared mail budgeting. Six browser payment SDK contract tests also pass.
-- Frontend lint, TypeScript and production build pass. Two cart boundary tests pass on Node 22+ with type stripping.
-- `tools/check-store-catalog.mjs` passed against a real local backend with a disposable H2 database: admin login, partner onboarding, both deal types, product-type creation, product creation, store/type/text search, isolation, pending checkout, mixed-store refusal and desktop/mobile admin layout. Live payment credentials were disabled and no real emails were sent. The script refuses non-loopback origins and a Razorpay-configured backend.
-- Browser report/screenshots are in backend `target/store-ui/`. These are disposable test data, not production stores.
-- Local database verification used H2 in PostgreSQL compatibility mode. The PostgreSQL CI job now includes migrations, store/inventory isolation and mail-budget concurrency; that expanded CI job has not run yet because the changes have not been pushed.
-- Automatic approval review rejected starting the local Next.js storefront server with “blocked by policy.” Therefore frontend pages were built and type/lint tested, and cart logic was tested, but full storefront browser interaction has not been verified in this session.
+- All 82 backend tests pass against both H2 and PostgreSQL 16.16. Reservation concurrency, expiry, duplicate reconciliation, stale initialization, deal/ownership isolation and mail-budget concurrency are covered. Six payment SDK contracts and two cart boundary tests pass.
+- Frontend lint, TypeScript and production build pass. GitHub backend CI/image build [50635540658](https://github.com/codingnoobno1/lucabrasi/actions/runs/50635540658) and frontend image build [50635544138](https://github.com/codingnoobno1/shoes_startup/actions/runs/50635544138) completed successfully.
+- Actual immutable Docker images ran against an isolated PostgreSQL database on the existing VM, accessed through loopback SSH tunnels. Admin browser checks covered onboarding both deals, store ownership, inventory counts, checkout and mixed-store refusal. Eleven storefront browser flows passed, including actual timed holds, unavailable variants, store context, cross-store cart protection, demo purchase blocking and mobile layout. SMTP and live gateways were disabled in this staging environment.
+- A production backup was restored into an isolated database and migrated through schema 12. A fresh pre-cutover backup, `lucabrasi_20261220T143246Z.dump`, was uploaded and verified in Azure Blob daily and weekly storage. Production checks preserved both orders, their aggregate total and all 169 original stock units.
+- Production release was marked healthy at `2026-12-20T14:33:37Z`. Read-only live desktop/mobile browser checks passed with four public stores and fourteen listings (five existing products and nine labelled synthetic products). Checkout maintenance was then removed; an empty order request returned validation status 400. All four production containers and readiness checks passed again after staging cleanup.
+- No real payments or emails were sent during validation. Live gateway charging, actual SMTP delivery and production load capacity were not tested by this release.
 
-Before release, run the expanded PostgreSQL CI checks and the storefront browser checks, back up the production database, and deploy the matching backend/storefront images. Because V10 tightens publication and option validation, review existing catalog options and inventory before accepting purchases through the new flow.
+## Operating the release
+
+1. Main Admin records truthful size/colour counts for each existing product in Catalog studio. The 169 previous units remain unassigned, and those five products cannot be purchased until stock is allocated. Do not copy a total into every variant.
+2. Optional synthetic catalog data is enabled with `APP_DEMO_CATALOG_ENABLED=true`. It creates clearly labelled sample stores/products and never creates customers, credentials, real orders or payments. Synthetic products cannot be bought. Existing customer data was preserved.
+3. New deployments and rollback run `check-inventory-compatibility.sh` before changing image tags. Once schema 12 exists, an old backend without variant reservation support is refused. Recover using a compatible application release; do not automatically restore the database and discard newer payments/orders.
+4. `checkout-maintenance.sh on|off` changes only the explicit checkout routes. It verifies that the running proxy reads the host configuration, validates and reloads Caddy. If an earlier file replacement left a stale bind mount, recreate only Caddy using the production compose/env files, retry, and prove an empty order request returns 503 before migration. After release checks, switch maintenance off and prove the request returns 400.
+5. Application image tags refer to the tested source commits. Follow-up commits containing operations scripts, test harnesses and this report do not change the running application images. Both repositories remain on the pushed `codex/store-catalog` branches.
+
+No new paid Azure resources were provisioned. Temporary staging containers, their in-memory database, network and SSH tunnels were removed after successful deployment. Evidence is retained locally under backend `target/store-ui/`, `target/inventory-storefront/` and `target/inventory-live/`.

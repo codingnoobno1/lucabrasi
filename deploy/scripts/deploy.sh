@@ -57,6 +57,10 @@ EOF
 fi
 
 # Update immutable tags in env file when provided as arguments
+CANDIDATE_BACKEND="${BACKEND_IMAGE:-ghcr.io/codingnoobno1/lucabrasi-backend}:${BACKEND_TAG:-${BACKEND_IMAGE_TAG:-}}"
+docker pull "$CANDIDATE_BACKEND" >/dev/null
+bash "${DEPLOY_DIR}/scripts/check-inventory-compatibility.sh" "$CANDIDATE_BACKEND"
+
 if [ -n "$BACKEND_TAG" ]; then
   if [[ "$BACKEND_TAG" == "latest" ]]; then
     echo "[deploy][ERROR] Refusing mutable ':latest' tag. Supply an immutable SHA tag (e.g. sha-abc123456789)." >&2

@@ -102,6 +102,13 @@ try {
   const [shared, owned] = ownedStores;
   const products = await json("/api/v1/products");
   const shoe = products.find((p) => p.slug === "bravura-oxford-oxblood");
+  if (!shoe.variants?.some(variant => variant.size === "9" && variant.colour === "Oxblood" && variant.available > 0)) {
+    await page.goto(origin + `/admin/products/${shoe.id}/edit#inventory`);
+    const countForm = page.locator(`form[action="/admin/products/${shoe.id}/inventory/count"]`).last();
+    await fill(countForm, { sku: `STAGE-SHOE-${suffix}`, onHand: "5", reason: "Disposable staging stock fixture" });
+    await countForm.locator('[name="size"]').selectOption("9"); await countForm.locator('[name="colour"]').selectOption("Oxblood");
+    await Promise.all([page.waitForURL(/\/edit#inventory$/), countForm.getByRole("button", { name: "Add variant", exact: true }).click()]);
+  }
   await page.goto(origin + `/admin/stores?edit=${shared.id}`);
   const listingForm = page
     .locator(`form[action="/admin/stores/${shared.id}/listings"]`)
@@ -159,6 +166,12 @@ try {
       .getByRole("button", { name: "Save product", exact: true })
       .click(),
   ]);
+  const editedProductId = Number(new URL(page.url()).pathname.split("/").at(-2));
+  const ownCountForm = page.locator(`form[action="/admin/products/${editedProductId}/inventory/count"]`).last();
+  await fill(ownCountForm, { sku: `STAGE-DENIM-${suffix}`, onHand: "4", reason: "Disposable staging variant count" });
+  await ownCountForm.locator('[name="size"]').selectOption("32");
+  await ownCountForm.locator('[name="colour"]').selectOption("Indigo");
+  await Promise.all([page.waitForURL(/\/edit#inventory$/), ownCountForm.getByRole("button", { name: "Add variant", exact: true }).click()]);
   const result = await json(
     `/api/v1/catalog/listings?store=${owned.slug}&category=${category.slug}&q=straight%20jeans`,
   );

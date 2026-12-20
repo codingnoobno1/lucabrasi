@@ -24,6 +24,12 @@ if [ -z "$PREV_BACKEND" ] || [ -z "$PREV_STOREFRONT" ]; then
 fi
 
 echo "[rollback] Restoring previous known-good tags: backend=${PREV_BACKEND}, storefront=${PREV_STOREFRONT}"
+set -a
+source "$ENV_FILE"
+set +a
+PREV_IMAGE="${BACKEND_IMAGE:-ghcr.io/codingnoobno1/lucabrasi-backend}:${PREV_BACKEND}"
+docker pull "$PREV_IMAGE" >/dev/null
+bash "${DEPLOY_DIR}/scripts/check-inventory-compatibility.sh" "$PREV_IMAGE"
 sed -i "s|^BACKEND_IMAGE_TAG=.*|BACKEND_IMAGE_TAG=${PREV_BACKEND}|" "$ENV_FILE"
 sed -i "s|^STOREFRONT_IMAGE_TAG=.*|STOREFRONT_IMAGE_TAG=${PREV_STOREFRONT}|" "$ENV_FILE"
 
