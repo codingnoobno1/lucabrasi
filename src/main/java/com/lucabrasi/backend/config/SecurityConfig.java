@@ -81,6 +81,33 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Order(0)
+    public SecurityFilterChain mobileSecurityFilterChain(HttpSecurity http,
+            com.lucabrasi.backend.mobile.MobileTokenService tokens) throws Exception {
+        http.securityMatcher("/api/mobile/**")
+            .csrf(csrf -> csrf.disable())
+            .cors(Customizer.withDefaults())
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(new com.lucabrasi.backend.mobile.MobileTokenFilter(tokens), UsernamePasswordAuthenticationFilter.class)
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint((req, res, ex) -> mobileError(res, 401, "unauthorized", "Sign in again: the token is missing, expired or no longer active."))
+                .accessDeniedHandler((req, res, ex) -> mobileError(res, 403, "forbidden", "This login can't use this call.")))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/mobile/v1/auth/login").permitAll()
+                .requestMatchers("/api/mobile/v1/rider/**").hasRole("DELIVERY_PARTNER")
+                .requestMatchers("/api/mobile/v1/partner/**").hasRole("BRAND_PARTNER")
+                .anyRequest().hasAnyRole("DELIVERY_PARTNER", "BRAND_PARTNER"));
+        return http.build();
+    }
+
+    private static void mobileError(jakarta.servlet.http.HttpServletResponse res, int status, String code, String message)
+            throws java.io.IOException {
+        res.setStatus(status);
+        res.setContentType("application/json");
+        res.getWriter().write("{\"error\":\"" + code + "\",\"message\":\"" + message + "\"}");
+    }
+
+    @Bean
     @Order(1)
     public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -114,7 +141,7 @@ public class SecurityConfig {
                 .requestMatchers("/", "/admin/login", "/admin/admin.css", "/admin/admin.js", "/admin/luca-brasi-monogram.svg", "/seed-media/**", "/favicon.ico", "/error").permitAll()
                 .requestMatchers("/admin/stores", "/admin/stores/**").hasRole("ADMIN")
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/admin/brand-partners/**").hasRole("ADMIN")
-                .requestMatchers("/admin/dispatch", "/admin/coverage", "/admin/customers", "/admin/messages", "/admin/messages/**", "/admin/payments")
+                .requestMatchers("/admin/dispatch", "/admin/coverage", "/admin/coverage/**", "/admin/customers", "/admin/customers/**", "/admin/messages", "/admin/messages/**", "/admin/payments")
                     .hasAnyRole("ADMIN", "OPERATIONS")
                 .requestMatchers("/admin/settings", "/admin/settings/**").hasRole("ADMIN")
                 .requestMatchers("/admin/products", "/admin/products/**", "/admin/pricing", "/admin/pricing/**")

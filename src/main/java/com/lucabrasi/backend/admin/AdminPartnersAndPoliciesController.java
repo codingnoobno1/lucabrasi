@@ -13,6 +13,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/admin")
 public class AdminPartnersAndPoliciesController {
+    private final com.lucabrasi.backend.service.ActivityService activity;
 
     private static final List<String> BRAND_TIERS = List.of("STARTER_35K", "PREFERRED_60K", "DISTRIBUTOR_150K", "BRAND_COLLAB");
     private static final List<String> VEHICLE_TYPES = List.of("BIKE", "VAN", "COURIER_HUB");
@@ -29,7 +30,9 @@ public class AdminPartnersAndPoliciesController {
     public AdminPartnersAndPoliciesController(
             PartnerOperationsService partnerOpsService,
             DealerCouponRepository couponRepository,
-            AppProperties properties) {
+            AppProperties properties,
+            com.lucabrasi.backend.service.ActivityService activity) {
+        this.activity = activity;
         this.partnerOpsService = partnerOpsService;
         this.couponRepository = couponRepository;
         this.properties = properties;
@@ -38,7 +41,10 @@ public class AdminPartnersAndPoliciesController {
     // ==================== BRAND PARTNERS ====================
 
     @GetMapping("/brand-partners")
-    public String brandPartners(Model model) {
+    public String brandPartners(@RequestParam(required = false) Long edit, Model model) {
+        if (edit != null) model.addAttribute("editPartner", partnerOpsService.listBrandPartners().stream()
+                .filter(p -> p.getId().equals(edit)).findFirst().orElse(null));
+        model.addAttribute("activity", activity.recent(com.lucabrasi.backend.service.ActivityService.BRAND_PARTNER));
         model.addAttribute("activePage", "brand-partners");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
         model.addAttribute("partners", partnerOpsService.listBrandPartners());
@@ -61,7 +67,7 @@ public class AdminPartnersAndPoliciesController {
             @RequestParam(required = false) String couponCode,
             @RequestParam(defaultValue = "10") int commissionPercent,
             @RequestParam(required = false) String serviceablePincodes,
-            @RequestParam(defaultValue = "APPROVED") String status,
+            @RequestParam(required = false) String status,
             @RequestParam(required = false) String notes,
             @RequestParam(required = false) String portalPassword,
             RedirectAttributes ra) {
@@ -88,7 +94,10 @@ public class AdminPartnersAndPoliciesController {
     // ==================== DELIVERY PARTNERS ====================
 
     @GetMapping("/delivery-partners")
-    public String deliveryPartners(Model model) {
+    public String deliveryPartners(@RequestParam(required = false) Long edit, Model model) {
+        if (edit != null) model.addAttribute("editPartner", partnerOpsService.listDeliveryPartners().stream()
+                .filter(p -> p.getId().equals(edit)).findFirst().orElse(null));
+        model.addAttribute("activity", activity.recent(com.lucabrasi.backend.service.ActivityService.RIDER));
         model.addAttribute("activePage", "delivery-partners");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
         model.addAttribute("partners", partnerOpsService.listDeliveryPartners());
@@ -106,7 +115,7 @@ public class AdminPartnersAndPoliciesController {
             @RequestParam String hubCity,
             @RequestParam(required = false) String serviceablePincodes,
             @RequestParam(defaultValue = "25000") int codLimitRupees,
-            @RequestParam(defaultValue = "true") boolean active,
+            @RequestParam(required = false) Boolean active,
             @RequestParam(required = false) String notes,
             @RequestParam(required = false) String portalPassword,
             RedirectAttributes ra) {

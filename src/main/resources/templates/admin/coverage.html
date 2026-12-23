@@ -92,6 +92,46 @@
             PIN.
           </p>
         </section>
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <section class="card">
+          <div class="card-head">
+            <h2>PIN directory</h2>
+            <span class="muted" th:text="${#lists.size(pinDirectory)} + ' PINs'"></span>
+          </div>
+          <form class="toolbar" th:action="@{/admin/coverage/pin}" method="post">
+            <label class="field">PIN<input type="text" name="pincode" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" required placeholder="135001" /></label>
+            <label class="field">Reason (shown to customers)<input type="text" name="note" maxlength="300" placeholder="e.g. Flooding, resumes Monday" /></label>
+            <input type="hidden" name="paused" value="true" />
+            <button class="btn btn-danger" type="submit">Pause deliveries</button>
+          </form>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(pinDirectory)}">
+            <table class="mobile-records">
+              <thead><tr><th>PIN</th><th>City / area</th><th>Fulfillment hubs</th><th>Riders</th><th>Orders</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                <tr th:each="r : ${pinDirectory}">
+                  <td><a th:href="@{/admin/coverage(pin=${r.pincode})}" th:text="${r.pincode}"></a></td>
+                  <td th:text="${r.city ?: '-'}"></td>
+                  <td th:text="${#lists.isEmpty(r.hubs)} ? 'Yamuna Nagar HQ' : ${#strings.listJoin(r.hubs, ', ')}"></td>
+                  <td th:text="${#lists.isEmpty(r.riders)} ? 'No rider assigned' : ${#strings.listJoin(r.riders, ', ')}"></td>
+                  <td th:text="${r.orders}"></td>
+                  <td>
+                    <span class="badge" th:classappend="${r.paused} ? 'badge-danger' : (${#lists.isEmpty(r.riders)} ? 'badge-warn' : 'badge-ok')" th:text="${r.status()}"></span>
+                    <small class="muted" th:if="${r.note != null}" th:text="${r.note}"></small>
+                  </td>
+                  <td>
+                    <form th:action="@{/admin/coverage/pin}" method="post" class="inline-form">
+                      <input type="hidden" name="pincode" th:value="${r.pincode}" />
+                      <input type="hidden" name="paused" th:value="${!r.paused}" />
+                      <button class="btn btn-sm" type="submit" th:text="${r.paused} ? 'Resume' : 'Pause'"></button>
+                    </form>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted">Paused PINs show as not serviceable on the storefront and checkout refuses them.</p>
+        </section>
+
         <div class="grid-2">
           <section class="card">
             <div class="card-head">

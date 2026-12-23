@@ -79,6 +79,9 @@ app:
     max-emails-per-hour: ${CUSTOMER_MAX_EMAILS_PER_HOUR:10}
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}
   storefront-url: ${APP_STOREFRONT_URL:http://localhost:3000}
+  notifications:
+    # Automatic paid / out-for-delivery / delivered emails. Off by default: they share the small mail budget.
+    order-emails: ${ORDER_EMAILS_ENABLED:false}
   cors-origins: ${APP_CORS_ORIGINS:http://localhost:3000}
   media:
     provider: ${MEDIA_STORAGE_PROVIDER:local}

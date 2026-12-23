@@ -178,10 +178,18 @@ public class CustomerAccountService {
         if(request.getCookies()!=null) for(Cookie c:request.getCookies()) if(COOKIE.equals(c.getName())) return c.getValue();
         return null;
     }
-    public record AccountOrder(String orderCode, Instant createdAt, String paymentStatus, String fulfillmentStatus, long totalRupees) {}
+    /** deliveryCode is shown only while a rider is bringing the parcel, so the customer can read it out. */
+    public record AccountOrder(String orderCode, Instant createdAt, String paymentStatus, String fulfillmentStatus, long totalRupees,
+                               String deliveryStatus, String deliveryCode) {}
     @Transactional(readOnly=true)
     public List<AccountOrder> orders(long customerId, int page) {
-        return jdbc.query("SELECT order_code,created_at,payment_status,fulfillment_status,total_paise FROM customer_orders WHERE customer_account_id=? ORDER BY created_at DESC,id DESC LIMIT 20 OFFSET ?",
-                (rs,n)->new AccountOrder(rs.getString(1),rs.getTimestamp(2).toInstant(),rs.getString(3),rs.getString(4),rs.getLong(5)/100),customerId,Math.min(10000,Math.max(0,page))*20);
+        return jdbc.query("SELECT order_code,created_at,payment_status,fulfillment_status,total_paise,delivery_status,delivery_otp FROM customer_orders WHERE customer_account_id=? ORDER BY created_at DESC,id DESC LIMIT 20 OFFSET ?",
+                (rs,n)->{
+                    String delivery=rs.getString(6);
+                    boolean onTheWay=java.util.List.of("ASSIGNED","ACCEPTED_BY_RIDER","PICKED_UP","OUT_FOR_DELIVERY","FAILED_ATTEMPT").contains(delivery)
+                            &&!"CANCELLED".equals(rs.getString(4))&&!"DELIVERED".equals(rs.getString(4));
+                    return new AccountOrder(rs.getString(1),rs.getTimestamp(2).toInstant(),rs.getString(3),rs.getString(4),rs.getLong(5)/100,
+                            delivery,onTheWay?rs.getString(7):null);
+                },customerId,Math.min(10000,Math.max(0,page))*20);
     }
 }

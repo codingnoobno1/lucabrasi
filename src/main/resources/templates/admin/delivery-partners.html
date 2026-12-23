@@ -43,8 +43,8 @@
           ><a th:href="@{/admin/coverage}">PIN coverage</a>
         </nav>
 
-        <details class="card" id="onboard-partner">
-          <summary>Add a delivery partner</summary>
+        <details class="card" id="onboard-partner" th:open="${editPartner != null}">
+          <summary th:text="${editPartner != null} ? 'Edit ' + ${editPartner.fullName} + ' (' + ${editPartner.partnerCode} + ')' : 'Add a delivery partner'">Add a delivery partner</summary>
           <p class="section-label">
             Set up contact details, service coverage and optional portal access.
           </p>
@@ -53,12 +53,14 @@
             method="post"
             style="display: flex; flex-direction: column; gap: 14px"
           >
+            <input type="hidden" name="id" th:if="${editPartner != null}" th:value="${editPartner.id}" />
             <div class="form-grid">
               <label class="field"
                 >Rider / Partner Full Name
                 <input
                   type="text"
                   name="fullName"
+                  th:value="${editPartner?.fullName}"
                   required
                   placeholder="e.g. Rohit Kumar"
               /></label>
@@ -67,6 +69,8 @@
                 <input
                   type="email"
                   name="email"
+                  th:value="${editPartner?.email}"
+                  th:readonly="${editPartner != null}"
                   required
                   placeholder="rider1@lucabrasi.in"
               /></label>
@@ -75,6 +79,7 @@
                 <input
                   type="text"
                   name="phone"
+                  th:value="${editPartner?.phone}"
                   required
                   placeholder="+919812300001"
               /></label>
@@ -84,6 +89,7 @@
                   <option
                     th:each="v : ${vehicleTypes}"
                     th:value="${v}"
+                    th:selected="${editPartner != null and editPartner.vehicleType == v}"
                     th:text="${v}"
                   ></option>
                 </select>
@@ -93,6 +99,7 @@
                 <input
                   type="text"
                   name="hubCity"
+                  th:value="${editPartner?.hubCity}"
                   required
                   placeholder="Yamuna Nagar"
               /></label>
@@ -101,6 +108,7 @@
                 <input
                   type="text"
                   name="serviceablePincodes"
+                  th:value="${editPartner?.serviceablePincodes}"
                   required
                   placeholder="135, 133, 134"
               /></label>
@@ -109,15 +117,16 @@
                 <input
                   type="number"
                   name="codLimitRupees"
-                  value="25000"
+                  th:value="${editPartner != null ? editPartner.codLimitRupees : 25000}"
                   min="0"
               /></label>
               <label class="field"
-                >Portal password (optional, at least 8 characters)
+                ><span th:text="${editPartner != null} ? 'New portal password (leave blank to keep the current one)' : 'Portal password (optional, at least 8 characters)'">Portal password (optional, at least 8 characters)</span>
                 <input
                   type="password"
                   name="portalPassword"
                   minlength="8"
+                  autocomplete="new-password"
                   placeholder="Set rider password"
               /></label>
             </div>
@@ -126,12 +135,15 @@
               <input
                 type="text"
                 name="notes"
+                th:value="${editPartner?.notes}"
                 placeholder="Vehicle reg / shift timings"
             /></label>
             <div>
-              <button type="submit" class="btn btn-primary">
+              <button type="submit" class="btn btn-primary"
+                th:text="${editPartner != null} ? 'Save changes' : 'Save Delivery Partner'">
                 Save Delivery Partner
               </button>
+              <a th:if="${editPartner != null}" class="btn" th:href="@{/admin/delivery-partners}">Cancel</a>
             </div>
           </form>
         </details>
@@ -205,6 +217,8 @@
                     ></span>
                   </td>
                   <td style="white-space: nowrap">
+                    <a class="btn btn-sm"
+                      th:href="@{'/admin/delivery-partners?edit=' + ${dp.id} + '#onboard-partner'}">Edit</a>
                     <form
                       th:action="@{'/admin/delivery-partners/' + ${dp.id} + '/toggle'}"
                       method="post"
@@ -221,6 +235,7 @@
                       th:action="@{'/admin/delivery-partners/' + ${dp.id} + '/settle-cod'}"
                       method="post"
                       style="display: inline"
+                      th:attr="data-confirm='Confirm ₹' + ${dp.codCollectedRupees} + ' cash was handed over by ' + ${dp.fullName} + '?'"
                     >
                       <button type="submit" class="btn btn-primary btn-sm">
                         Settle COD
@@ -237,6 +252,25 @@
           >
             No delivery partners onboarded yet.
           </p>
+        </section>
+        <section class="card" th:if="${activity != null}">
+          <h2>Recent rider changes</h2>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(activity)}">
+            <table>
+              <thead>
+                <tr><th>When</th><th>Who</th><th>Partner</th><th>Change</th></tr>
+              </thead>
+              <tbody>
+                <tr th:each="a : ${activity}">
+                  <td th:text="${#temporals.format(a.createdAt, 'dd MMM, HH:mm', 'Asia/Kolkata')}"></td>
+                  <td th:text="${a.actor}"></td>
+                  <td><code th:text="${a.entityRef}"></code></td>
+                  <td><strong th:text="${a.action}"></strong> <small th:text="${a.detail}"></small></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" th:if="${#lists.isEmpty(activity)}">No changes recorded yet.</p>
         </section>
       </main>
     </div>

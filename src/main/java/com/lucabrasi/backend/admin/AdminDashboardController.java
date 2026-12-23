@@ -90,8 +90,19 @@ public class AdminDashboardController {
         model.addAttribute("lowStockProducts", productRepository.findByStockQuantityLessThanEqualOrderByStockQuantityAsc(15));
         model.addAttribute("razorpayConfigured", properties.getRazorpay().isConfigured());
         model.addAttribute("paymentConfigured", properties.getRazorpay().isConfigured() || properties.getPaytm().isConfigured());
+        if (metrics != null) model.addAttribute("ops", metrics.overview());
+        if (activity != null) model.addAttribute("latestActivity", activity.latest());
         return "admin/dashboard";
     }
+
+    private com.lucabrasi.backend.service.OpsMetricsService metrics;
+    private com.lucabrasi.backend.service.ActivityService activity;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setMetrics(com.lucabrasi.backend.service.OpsMetricsService metrics) { this.metrics = metrics; }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setActivity(com.lucabrasi.backend.service.ActivityService activity) { this.activity = activity; }
 
     public record FulfillmentStage(String status, String label, long count) { }
 }

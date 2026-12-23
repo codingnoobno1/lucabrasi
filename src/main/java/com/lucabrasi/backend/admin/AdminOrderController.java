@@ -25,26 +25,47 @@ public class AdminOrderController {
     private final PartnerOperationsService partnerOpsService;
     private final AppProperties properties;
     private final CustomerMailService mail;
+    private final com.lucabrasi.backend.payments.PaymentRecheckService payments;
+    private final com.lucabrasi.backend.service.ActivityService activity;
+    private com.lucabrasi.backend.service.OpsMetricsService metrics;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setMetrics(com.lucabrasi.backend.service.OpsMetricsService metrics) { this.metrics = metrics; }
 
     public AdminOrderController(
             OrderService orderService,
             PartnerOperationsService partnerOpsService,
             AppProperties properties,
-            CustomerMailService mail) {
+            CustomerMailService mail,
+            com.lucabrasi.backend.payments.PaymentRecheckService payments,
+            com.lucabrasi.backend.service.ActivityService activity) {
         this.orderService = orderService;
         this.partnerOpsService = partnerOpsService;
         this.properties = properties;
         this.mail = mail;
+        this.payments = payments;
+        this.activity = activity;
     }
 
     @GetMapping
     public String listOrders(@RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "ALL") String status,
-            @RequestParam(defaultValue = "ALL") String payment, Model model) {
+            @RequestParam(defaultValue = "ALL") String payment,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to,
+            @RequestParam(required = false) Long partner,
+            @RequestParam(required = false) Long rider, Model model) {
         model.addAttribute("activePage", "orders");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
-        var ordersPage = orderService.searchOrders(page, q, status, payment);
+        var ordersPage = orderService.searchOrders(page, new OrderService.OrderFilter(q, status, payment, from, to, partner, rider));
+        model.addAttribute("from", from);
+        model.addAttribute("to", to);
+        model.addAttribute("partner", partner);
+        model.addAttribute("rider", rider);
+        model.addAttribute("tabCounts", metrics.orderTabCounts());
+        model.addAttribute("brandPartners", partnerOpsService.listBrandPartners());
+        model.addAttribute("riders", partnerOpsService.listDeliveryPartners());
         model.addAttribute("q", q);
         model.addAttribute("status", status);
         model.addAttribute("payment", payment);
@@ -67,7 +88,11 @@ public class AdminOrderController {
     public String orderDetail(@PathVariable Long id, Model model) {
         model.addAttribute("activePage", "orders");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
-        model.addAttribute("order", orderService.getOrder(id));
+        var order = orderService.getOrder(id);
+        model.addAttribute("order", order);
+        model.addAttribute("paymentEvents", payments.history(order));
+        model.addAttribute("activity", activity.forEntity(com.lucabrasi.backend.service.ActivityService.ORDER, order.getOrderCode()));
+        model.addAttribute("openRefund", partnerOpsService.findOpenRefund(order.getId()).orElse(null));
         model.addAttribute("paymentStatuses", PAYMENT_STATUSES);
         model.addAttribute("fulfillmentStatuses", FULFILLMENT_STATUSES);
         model.addAttribute("brandPartners", partnerOpsService.listApprovedBrandPartners());
@@ -89,8 +114,29 @@ public class AdminOrderController {
             @RequestParam(required = false) String reason,
             Principal principal,
             RedirectAttributes ra) {
-        var updated = partnerOpsService.rejectOrder(id, principal != null ? principal.getName() : "admin", reason);
-        ra.addFlashAttribute("success", "Order " + updated.getOrderCode() + " REJECTED (" + updated.getRejectionReason() + ").");
+        try {
+            var updated = partnerOpsService.rejectOrder(id, principal != null ? principal.getName() : "admin", reason);
+            String refund = "PAID".equals(updated.getPaymentStatus())
+                    ? partnerOpsService.findOpenRefund(updated.getId())
+                        .map(r -> " It was already paid, so refund " + r.getRefundCode() + " for ₹" + r.getApprovedRupees()
+                                + " is waiting in Payments > Refunds. Issue it with " + updated.getPaymentProvider()
+                                + ", then mark it REFUNDED.")
+                        .orElse("")
+                    : "";
+            ra.addFlashAttribute("success", "Order " + updated.getOrderCode() + " rejected (" + updated.getRejectionReason() + ")." + refund);
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/orders/" + id;
+    }
+
+    @PostMapping("/{id}/payment/recheck")
+    public String recheckPayment(@PathVariable Long id, RedirectAttributes ra) {
+        try {
+            ra.addFlashAttribute("success", payments.recheck(id));
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
         return "redirect:/admin/orders/" + id;
     }
 

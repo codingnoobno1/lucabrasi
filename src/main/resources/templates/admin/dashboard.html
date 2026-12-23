@@ -53,7 +53,32 @@
             ><b th:text="${pendingRefunds}">0</b> refunds to review →</a
           ><a th:href="@{/admin/enquiries}"
             ><b th:text="${newEnquiries}">0</b> new enquiries →</a
+          ><a th:if="${ops != null and ops.delayedDispatches > 0}" th:href="@{/admin/dispatch(status='ALL')}"
+            ><b th:text="${ops.delayedDispatches}">0</b> dispatches waiting over 24h →</a
+          ><a th:href="@{/admin/orders(status='EXCEPTIONS')}"
+            >Exceptions →</a
           >
+        </section>
+        <section class="kpi-grid four" th:if="${ops != null}" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" aria-label="Today">
+          <div class="kpi">
+            <span>Revenue today</span
+            ><strong th:text="'₹' + ${#numbers.formatInteger(ops.revenueToday, 1, 'COMMA')}"></strong
+            ><small th:text="'Yesterday ₹' + ${#numbers.formatInteger(ops.revenueYesterday, 1, 'COMMA')}"></small>
+          </div>
+          <div class="kpi">
+            <span>Orders today</span><strong th:text="${ops.ordersToday}"></strong
+            ><small th:text="'Yesterday ' + ${ops.ordersYesterday}"></small>
+          </div>
+          <div class="kpi">
+            <span>Delivery success</span
+            ><strong th:text="${ops.deliverySuccessPercent != null} ? ${ops.deliverySuccessPercent} + '%' : '—'"></strong
+            ><small th:text="'Last 30 days · ' + ${ops.deliveredLast30} + ' delivered, ' + ${ops.failedLast30} + ' failed attempts'"></small>
+          </div>
+          <div class="kpi">
+            <span>Network today</span
+            ><strong th:text="${ops.activeHubs} + ' hubs · ' + ${ops.activeRiders} + ' riders'"></strong
+            ><small th:text="${ops.pinRules} + ' PIN coverage rules'"></small>
+          </div>
         </section>
         <section class="kpi-grid four">
           <div class="kpi" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
@@ -270,6 +295,18 @@
             </section>
           </div>
         </div>
+        <section class="card" th:if="${latestActivity != null}" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')">
+          <h2>Activity</h2>
+          <ul th:if="${!#lists.isEmpty(latestActivity)}" style="list-style: none; padding: 0; margin: 0; display: grid; gap: 10px">
+            <li th:each="a : ${latestActivity}">
+              <strong th:text="${a.action}"></strong>
+              <code th:text="${a.entityRef}"></code>
+              <small class="muted" th:text="' · ' + ${#temporals.format(a.createdAt, 'dd MMM, HH:mm', 'Asia/Kolkata')} + ' · ' + ${a.actor}"></small>
+              <div class="muted" th:if="${a.detail != null}" th:text="${a.detail}"></div>
+            </li>
+          </ul>
+          <p class="muted" th:if="${#lists.isEmpty(latestActivity)}">No activity recorded yet.</p>
+        </section>
       </main>
     </div>
   </body>

@@ -194,7 +194,8 @@
                     th:each="p : ${deliveryPartners}"
                     th:value="${p.id}"
                     th:selected="${selectedOrder.assignedDeliveryPartnerId == p.id}"
-                    th:text="${p.fullName} + ' · ' + ${p.hubCity}"
+                    th:disabled="${riderBlocks[p.id] != null and selectedOrder.assignedDeliveryPartnerId != p.id}"
+                    th:text="${p.fullName} + ' · ' + ${p.hubCity} + (${riderBlocks[p.id] != null} ? ' · ' + ${riderBlocks[p.id]} : '')"
                   ></option></select
               ></label>
               <p class="muted" th:if="${#lists.isEmpty(deliveryPartners)}">

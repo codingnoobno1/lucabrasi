@@ -1,0 +1,101 @@
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+  lang="en"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Customer profile | Luca Brasi</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}" />
+    <script th:src="@{/admin/admin.js}" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside
+        th:replace="~{admin/fragments/layout :: sidebar(${activePage}, ${storefrontUrl})}"
+      ></aside>
+      <main class="main" th:with="c=${profile.customer}">
+        <div class="topbar">
+          <div>
+            <span class="kicker">Growth / Customers / Profile</span>
+            <h1 th:text="${c.name}"></h1>
+            <p>
+              <a th:href="'mailto:' + ${c.email}" th:text="${c.email}"></a> ·
+              <a th:href="'tel:' + ${c.phone}" th:text="${c.phone}"></a> ·
+              <span th:text="${c.city}"></span>
+              <span class="badge" th:classappend="${c.registered} ? 'badge-ok'" th:text="${c.registered} ? 'Has an account' : 'Guest checkout'"></span>
+            </p>
+          </div>
+          <a class="btn" th:href="@{/admin/customers}">← All customers</a>
+        </div>
+        <div th:replace="~{admin/fragments/layout :: flashes}"></div>
+        <section class="kpi-grid four">
+          <div class="kpi"><span>Orders</span><strong th:text="${c.orders}"></strong><small>All time</small></div>
+          <div class="kpi"><span>Paid</span><strong th:text="'₹' + ${#numbers.formatInteger(c.paidRupees, 1, 'COMMA')}"></strong><small>Paid orders only</small></div>
+          <div class="kpi"><span>Last order</span><strong th:text="${#temporals.format(c.lastOrderAt, 'dd MMM', 'Asia/Kolkata')}"></strong><small th:text="${#temporals.format(c.lastOrderAt, 'yyyy', 'Asia/Kolkata')}"></small></div>
+          <div class="kpi"><span>Emails sent</span><strong th:text="${#lists.size(profile.emails)}"></strong><small>From Message studio</small></div>
+        </section>
+        <div class="grid-2">
+          <section class="card">
+            <h2>Orders</h2>
+            <div class="table-wrap">
+              <table class="mobile-records">
+                <thead><tr><th>Order</th><th>Date</th><th>Payment</th><th>Fulfillment</th><th>Total</th><th></th></tr></thead>
+                <tbody>
+                  <tr th:each="o : ${profile.orders}">
+                    <td th:text="${o.orderCode}"></td>
+                    <td th:text="${#temporals.format(o.createdAt, 'dd MMM yyyy', 'Asia/Kolkata')}"></td>
+                    <td><span class="badge" th:classappend="${o.paymentStatus == 'PAID'} ? 'badge-ok' : 'badge-warn'" th:text="${o.paymentStatus}"></span></td>
+                    <td th:text="${o.fulfillmentStatus} + ' · ' + ${o.deliveryStatus}"></td>
+                    <td th:text="'₹' + ${o.totalRupees}"></td>
+                    <td>
+                      <a class="btn btn-sm" th:href="@{'/admin/orders/' + ${o.id}}">View</a>
+                      <a class="btn btn-sm" th:href="@{/admin/messages(orderCode=${o.orderCode})}">Email</a>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section class="card">
+            <h2>Notes &amp; follow-ups</h2>
+            <form th:action="@{/admin/customers/notes}" method="post" style="display: grid; gap: 12px">
+              <input type="hidden" name="email" th:value="${c.email}" />
+              <label class="field">Note<textarea name="note" rows="3" maxlength="1000" required
+                  placeholder="e.g. Prefers email updates. Wants size 10 when back in stock."></textarea></label>
+              <label class="field">Follow up on (optional)<input type="date" name="followUpOn" /></label>
+              <button class="btn btn-primary" type="submit">Save note</button>
+            </form>
+            <ul style="list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px">
+              <li th:each="n : ${profile.notes}">
+                <div th:text="${n.note}"></div>
+                <small class="muted" th:text="${#temporals.format(n.createdAt, 'dd MMM, HH:mm', 'Asia/Kolkata')} + ' · ' + ${n.createdBy}
+                    + (${n.followUpOn != null} ? ' · follow up ' + ${#temporals.format(n.followUpOn, 'dd MMM')} : '')"></small>
+              </li>
+            </ul>
+            <p class="muted" th:if="${#lists.isEmpty(profile.notes)}">No notes yet.</p>
+          </section>
+        </div>
+        <section class="card">
+          <h2>Emails from Message studio</h2>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(profile.emails)}">
+            <table>
+              <thead><tr><th>When</th><th>Subject</th><th>Status</th><th>Sent by</th></tr></thead>
+              <tbody>
+                <tr th:each="m : ${profile.emails}">
+                  <td th:text="${#temporals.format(m.at, 'dd MMM, HH:mm', 'Asia/Kolkata')}"></td>
+                  <td th:text="${m.subject}"></td>
+                  <td th:text="${m.status}"></td>
+                  <td th:text="${m.sentBy}"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" th:if="${#lists.isEmpty(profile.emails)}">No emails sent to this customer from Message studio.</p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

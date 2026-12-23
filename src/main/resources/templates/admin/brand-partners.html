@@ -44,8 +44,8 @@
           ><a th:href="@{/admin/coverage}">PIN coverage</a>
         </nav>
 
-        <details class="card" id="onboard-partner">
-          <summary>Add a brand partner</summary>
+        <details class="card" id="onboard-partner" th:open="${editPartner != null}">
+          <summary th:text="${editPartner != null} ? 'Edit ' + ${editPartner.businessName} + ' (' + ${editPartner.partnerCode} + ')' : 'Add a brand partner'">Add a brand partner</summary>
           <p class="section-label">
             Set up contact details, service coverage and optional portal access.
           </p>
@@ -54,12 +54,14 @@
             method="post"
             style="display: flex; flex-direction: column; gap: 14px"
           >
+            <input type="hidden" name="id" th:if="${editPartner != null}" th:value="${editPartner.id}" />
             <div class="form-grid">
               <label class="field"
                 >Business / Showroom Name
                 <input
                   type="text"
                   name="businessName"
+                  th:value="${editPartner?.businessName}"
                   required
                   placeholder="e.g. Verma Menswear House"
               /></label>
@@ -68,6 +70,7 @@
                 <input
                   type="text"
                   name="contactName"
+                  th:value="${editPartner?.contactName}"
                   required
                   placeholder="e.g. Rajesh Verma"
               /></label>
@@ -76,6 +79,8 @@
                 <input
                   type="email"
                   name="email"
+                  th:value="${editPartner?.email}"
+                  th:readonly="${editPartner != null}"
                   required
                   placeholder="partner@store.in"
               /></label>
@@ -84,19 +89,20 @@
                 <input
                   type="text"
                   name="phone"
+                  th:value="${editPartner?.phone}"
                   required
                   placeholder="+919876543210"
               /></label>
               <label class="field"
                 >City
-                <input type="text" name="city" required placeholder="Karnal"
+                <input type="text" name="city" th:value="${editPartner?.city}" required placeholder="Karnal"
               /></label>
               <label class="field"
-                >State <input type="text" name="state" placeholder="Haryana"
+                >State <input type="text" name="state" th:value="${editPartner?.state}" placeholder="Haryana"
               /></label>
               <label class="field"
                 >PIN Code
-                <input type="text" name="pincode" placeholder="132001"
+                <input type="text" name="pincode" th:value="${editPartner?.pincode}" placeholder="132001"
               /></label>
               <label class="field"
                 >Partnership Tier
@@ -105,6 +111,7 @@
                     th:each="t : ${tiers}"
                     th:value="${t}"
                     th:text="${t}"
+                    th:selected="${editPartner != null and editPartner.tier == t}"
                   ></option>
                 </select>
               </label>
@@ -115,6 +122,7 @@
                   <option
                     th:each="c : ${coupons}"
                     th:value="${c.code}"
+                    th:selected="${editPartner != null and editPartner.couponCode == c.code}"
                     th:text="${c.code} + (${c.dealerName != null ? ' (' + c.dealerName + ')' : ''})"
                   ></option>
                 </select>
@@ -124,7 +132,7 @@
                 <input
                   type="number"
                   name="commissionPercent"
-                  value="10"
+                  th:value="${editPartner != null ? editPartner.commissionPercent : 10}"
                   min="0"
                   max="50"
               /></label>
@@ -133,14 +141,16 @@
                 <input
                   type="text"
                   name="serviceablePincodes"
+                  th:value="${editPartner?.serviceablePincodes}"
                   placeholder="132, 135, 134109"
               /></label>
               <label class="field"
-                >Portal password (optional, at least 8 characters)
+                ><span th:text="${editPartner != null} ? 'New portal password (leave blank to keep the current one)' : 'Portal password (optional, at least 8 characters)'">Portal password (optional, at least 8 characters)</span>
                 <input
                   type="password"
                   name="portalPassword"
                   minlength="8"
+                  autocomplete="new-password"
                   placeholder="Set login password"
               /></label>
             </div>
@@ -149,12 +159,15 @@
               <input
                 type="text"
                 name="notes"
+                th:value="${editPartner?.notes}"
                 placeholder="Optional showroom agreement notes"
             /></label>
             <div>
-              <button type="submit" class="btn btn-primary">
+              <button type="submit" class="btn btn-primary"
+                th:text="${editPartner != null} ? 'Save changes' : 'Save Brand Partner'">
                 Save Brand Partner
               </button>
+              <a th:if="${editPartner != null}" class="btn" th:href="@{/admin/brand-partners}">Cancel</a>
             </div>
           </form>
         </details>
@@ -226,7 +239,9 @@
                       th:text="${bp.status}"
                     ></span>
                   </td>
-                  <td>
+                  <td style="white-space: nowrap">
+                    <a sec:authorize="hasRole('ADMIN')" class="btn btn-sm"
+                      th:href="@{'/admin/brand-partners?edit=' + ${bp.id} + '#onboard-partner'}">Edit</a>
                     <form sec:authorize="hasRole('ADMIN')"
                       th:action="@{'/admin/brand-partners/' + ${bp.id} + '/status'}"
                       method="post"
@@ -262,6 +277,25 @@
           >
             No brand partners onboarded yet.
           </p>
+        </section>
+        <section class="card" th:if="${activity != null}">
+          <h2>Recent partner changes</h2>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(activity)}">
+            <table>
+              <thead>
+                <tr><th>When</th><th>Who</th><th>Partner</th><th>Change</th></tr>
+              </thead>
+              <tbody>
+                <tr th:each="a : ${activity}">
+                  <td th:text="${#temporals.format(a.createdAt, 'dd MMM, HH:mm', 'Asia/Kolkata')}"></td>
+                  <td th:text="${a.actor}"></td>
+                  <td><code th:text="${a.entityRef}"></code></td>
+                  <td><strong th:text="${a.action}"></strong> <small th:text="${a.detail}"></small></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" th:if="${#lists.isEmpty(activity)}">No changes recorded yet.</p>
         </section>
       </main>
     </div>

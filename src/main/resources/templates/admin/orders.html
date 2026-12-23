@@ -30,29 +30,49 @@
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
         <nav class="tabs" aria-label="Order queues">
           <a
-            th:href="@{/admin/orders(status='ALL',q=${q},payment=${payment})}"
+            th:href="@{/admin/orders(status='ALL',q=${q},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
             th:classappend="${status == 'ALL'} ? 'active'"
-            >All orders</a
-          ><a
-            th:href="@{/admin/orders(status='PENDING_ACCEPTANCE',q=${q},payment=${payment})}"
+            >All orders <span class="badge" th:classappend="${'ALL' == 'EXCEPTIONS' and tabCounts['ALL'] > 0} ? 'badge-danger'" th:text="${tabCounts['ALL']}">0</span></a
+          >
+          <a
+            th:href="@{/admin/orders(status='PENDING_ACCEPTANCE',q=${q},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
             th:classappend="${status == 'PENDING_ACCEPTANCE'} ? 'active'"
-            >To accept</a
-          ><a
-            th:href="@{/admin/orders(status='PACKED',q=${q},payment=${payment})}"
+            >To accept <span class="badge" th:classappend="${'PENDING_ACCEPTANCE' == 'EXCEPTIONS' and tabCounts['PENDING_ACCEPTANCE'] > 0} ? 'badge-danger'" th:text="${tabCounts['PENDING_ACCEPTANCE']}">0</span></a
+          >
+          <a
+            th:href="@{/admin/orders(status='PREPARING',q=${q},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
+            th:classappend="${status == 'PREPARING'} ? 'active'"
+            >Preparing <span class="badge" th:classappend="${'PREPARING' == 'EXCEPTIONS' and tabCounts['PREPARING'] > 0} ? 'badge-danger'" th:text="${tabCounts['PREPARING']}">0</span></a
+          >
+          <a
+            th:href="@{/admin/orders(status='PACKED',q=${q},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
             th:classappend="${status == 'PACKED'} ? 'active'"
-            >Ready to dispatch</a
-          ><a
-            th:href="@{/admin/orders(status='SHIPPED',q=${q},payment=${payment})}"
+            >Ready <span class="badge" th:classappend="${'PACKED' == 'EXCEPTIONS' and tabCounts['PACKED'] > 0} ? 'badge-danger'" th:text="${tabCounts['PACKED']}">0</span></a
+          >
+          <a
+            th:href="@{/admin/orders(status='UNASSIGNED',q=${q},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
+            th:classappend="${status == 'UNASSIGNED'} ? 'active'"
+            >Unassigned <span class="badge" th:classappend="${'UNASSIGNED' == 'EXCEPTIONS' and tabCounts['UNASSIGNED'] > 0} ? 'badge-danger'" th:text="${tabCounts['UNASSIGNED']}">0</span></a
+          >
+          <a
+            th:href="@{/admin/orders(status='SHIPPED',q=${q},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
             th:classappend="${status == 'SHIPPED'} ? 'active'"
-            >Shipped</a
-          ><a
-            th:href="@{/admin/orders(status='DELIVERED',q=${q},payment=${payment})}"
+            >Shipped <span class="badge" th:classappend="${'SHIPPED' == 'EXCEPTIONS' and tabCounts['SHIPPED'] > 0} ? 'badge-danger'" th:text="${tabCounts['SHIPPED']}">0</span></a
+          >
+          <a
+            th:href="@{/admin/orders(status='DELIVERED',q=${q},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
             th:classappend="${status == 'DELIVERED'} ? 'active'"
-            >Delivered</a
-          ><a
-            th:href="@{/admin/orders(status='CANCELLED',q=${q},payment=${payment})}"
+            >Delivered <span class="badge" th:classappend="${'DELIVERED' == 'EXCEPTIONS' and tabCounts['DELIVERED'] > 0} ? 'badge-danger'" th:text="${tabCounts['DELIVERED']}">0</span></a
+          >
+          <a
+            th:href="@{/admin/orders(status='CANCELLED',q=${q},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
             th:classappend="${status == 'CANCELLED'} ? 'active'"
-            >Cancelled</a
+            >Cancelled <span class="badge" th:classappend="${'CANCELLED' == 'EXCEPTIONS' and tabCounts['CANCELLED'] > 0} ? 'badge-danger'" th:text="${tabCounts['CANCELLED']}">0</span></a
+          >
+          <a
+            th:href="@{/admin/orders(status='EXCEPTIONS',q=${q},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
+            th:classappend="${status == 'EXCEPTIONS'} ? 'active'"
+            >Exceptions <span class="badge" th:classappend="${'EXCEPTIONS' == 'EXCEPTIONS' and tabCounts['EXCEPTIONS'] > 0} ? 'badge-danger'" th:text="${tabCounts['EXCEPTIONS']}">0</span></a
           >
         </nav>
         <section class="card">
@@ -75,6 +95,32 @@
                   th:value="${p}"
                   th:text="${#strings.capitalize(#strings.toLowerCase(p))}"
                   th:selected="${payment == p}"
+                ></option></select
+            ></label>
+            <label class="field"
+              >From<input type="date" name="from" th:value="${from}"
+            /></label>
+            <label class="field"
+              >To<input type="date" name="to" th:value="${to}"
+            /></label>
+            <label class="field"
+              >Hub / partner<select name="partner">
+                <option value="">All hubs</option>
+                <option
+                  th:each="bp : ${brandPartners}"
+                  th:value="${bp.id}"
+                  th:text="${bp.businessName}"
+                  th:selected="${partner == bp.id}"
+                ></option></select
+            ></label>
+            <label class="field"
+              >Rider<select name="rider">
+                <option value="">All riders</option>
+                <option
+                  th:each="r : ${riders}"
+                  th:value="${r.id}"
+                  th:text="${r.fullName}"
+                  th:selected="${rider == r.id}"
                 ></option></select
             ></label>
             <button type="submit" class="btn btn-primary">Apply filters</button
@@ -184,12 +230,12 @@
               <a
                 class="btn btn-sm"
                 th:if="${ordersPage.hasPrevious()}"
-                th:href="@{/admin/orders(page=${ordersPage.number - 1},q=${q},status=${status},payment=${payment})}"
+                th:href="@{/admin/orders(page=${ordersPage.number - 1},q=${q},status=${status},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
                 >Previous</a
               ><a
                 class="btn btn-sm"
                 th:if="${ordersPage.hasNext()}"
-                th:href="@{/admin/orders(page=${ordersPage.number + 1},q=${q},status=${status},payment=${payment})}"
+                th:href="@{/admin/orders(page=${ordersPage.number + 1},q=${q},status=${status},payment=${payment},from=${from},to=${to},partner=${partner},rider=${rider})}"
                 >Next</a
               >
             </div>

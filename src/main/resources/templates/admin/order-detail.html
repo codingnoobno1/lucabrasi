@@ -141,6 +141,7 @@
             <form
               th:action="@{'/admin/orders/' + ${order.id} + '/reject'}"
               method="post"
+              th:attr="data-confirm=${order.paymentStatus == 'PAID'} ? 'This order is already paid. Rejecting it creates a refund request for ₹' + ${order.totalRupees} + ' that you must issue with ' + ${order.paymentProvider} + '. Continue?' : null"
               class="inline-form"
               style="gap: 8px"
             >
@@ -277,6 +278,57 @@
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+
+        <div class="alert alert-info" role="status" th:if="${openRefund != null}">
+          Refund <strong th:text="${openRefund.refundCode}"></strong> for
+          <strong th:text="'₹' + ${openRefund.approvedRupees}"></strong> is
+          <span th:text="${openRefund.status}"></span>.
+          <a th:href="@{/admin/refunds}">Open refunds →</a>
+        </div>
+
+        <div class="grid-2">
+          <section class="card">
+            <h2>Payment history</h2>
+            <p>
+              <span th:text="${order.paymentProvider}"></span> ·
+              <strong th:text="${order.paymentStatus}"></strong>
+              <span th:if="${order.providerPaymentId != null}"> · <code th:text="${order.providerPaymentId}"></code></span>
+            </p>
+            <div class="table-wrap" th:if="${!#lists.isEmpty(paymentEvents)}">
+              <table>
+                <thead><tr><th>When</th><th>Event</th><th>Payment reference</th></tr></thead>
+                <tbody>
+                  <tr th:each="e : ${paymentEvents}">
+                    <td th:text="${#temporals.format(e.processedAt, 'dd MMM yyyy, HH:mm', 'Asia/Kolkata')}"></td>
+                    <td th:text="${e.eventType}"></td>
+                    <td><code th:text="${e.providerPaymentId ?: '-'}"></code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="muted" th:if="${#lists.isEmpty(paymentEvents)}">
+              No messages from the payment provider recorded for this order.
+            </p>
+            <form
+              th:if="${order.paymentStatus == 'PENDING' or order.paymentStatus == 'FAILED'}"
+              th:action="@{'/admin/orders/' + ${order.id} + '/payment/recheck'}"
+              method="post"
+            >
+              <button type="submit" class="btn">Recheck with provider</button>
+            </form>
+          </section>
+          <section class="card">
+            <h2>Activity</h2>
+            <ul class="activity-list" th:if="${!#lists.isEmpty(activity)}" style="list-style: none; padding: 0; margin: 0; display: grid; gap: 10px">
+              <li th:each="a : ${activity}">
+                <strong th:text="${a.action}"></strong>
+                <small class="muted" th:text="' · ' + ${#temporals.format(a.createdAt, 'dd MMM, HH:mm', 'Asia/Kolkata')} + ' · ' + ${a.actor}"></small>
+                <div th:if="${a.detail != null}" th:text="${a.detail}" class="muted"></div>
+              </li>
+            </ul>
+            <p class="muted" th:if="${#lists.isEmpty(activity)}">No staff or partner actions recorded yet.</p>
           </section>
         </div>
 

@@ -18,6 +18,18 @@ public class AdminWorkspaceController {
     private final PartnerOperationsService partners;
     private final AppProperties properties;
     private final MessageStudioService messages;
+    private com.lucabrasi.backend.service.OpsMetricsService metrics;
+    private com.lucabrasi.backend.service.CustomerDirectoryService customers;
+    private com.lucabrasi.backend.service.PinSettingsService pinSettings;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setCustomers(com.lucabrasi.backend.service.CustomerDirectoryService customers) { this.customers = customers; }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setPinSettings(com.lucabrasi.backend.service.PinSettingsService pinSettings) { this.pinSettings = pinSettings; }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setMetrics(com.lucabrasi.backend.service.OpsMetricsService metrics) { this.metrics = metrics; }
 
     public AdminWorkspaceController(OrderService orders, PartnerOperationsService partners, AppProperties properties,
             MessageStudioService messages) {
@@ -49,6 +61,7 @@ public class AdminWorkspaceController {
             var riders = partners.eligibleDeliveryPartners(order.getPincode());
             model.addAttribute("brandPartners", brands);
             model.addAttribute("deliveryPartners", riders);
+            model.addAttribute("riderBlocks", partners.cashLimitBlocks(order, riders));
             model.addAttribute("currentRiderEligible", riders.stream()
                     .anyMatch(p -> p.getId().equals(order.getAssignedDeliveryPartnerId())));
             model.addAttribute("currentBrandEligible", brands.stream()
@@ -64,6 +77,7 @@ public class AdminWorkspaceController {
         model.addAttribute("brandPartners", partners.listApprovedBrandPartners());
         model.addAttribute("deliveryPartners", partners.listActiveDeliveryPartners());
         if (!pin.isBlank()) model.addAttribute("coverage", partners.checkLocationServiceability(pin));
+        model.addAttribute("pinDirectory", pinSettings.directory(partners));
         return "admin/coverage";
     }
 
@@ -71,16 +85,73 @@ public class AdminWorkspaceController {
     public String customers(@RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "") String q, Model model) {
         base(model, "customers");
-        model.addAttribute("ordersPage", orders.searchOrders(page, q, "ALL", "ALL"));
+        var rows = customers.search(q, page);
+        model.addAttribute("customers", rows.stream().limit(com.lucabrasi.backend.service.CustomerDirectoryService.PAGE).toList());
+        model.addAttribute("hasNext", rows.size() > com.lucabrasi.backend.service.CustomerDirectoryService.PAGE);
+        model.addAttribute("page", page);
+        model.addAttribute("totalCustomers", customers.total());
+        model.addAttribute("followUps", customers.followUpsDue());
         model.addAttribute("q", q);
         return "admin/customers";
     }
 
+    @GetMapping("/admin/customers/profile")
+    public String customerProfile(@RequestParam String email, Model model, RedirectAttributes ra) {
+        base(model, "customers");
+        try {
+            model.addAttribute("profile", customers.profile(email));
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/admin/customers";
+        }
+        return "admin/customer-profile";
+    }
+
+    @PostMapping("/admin/customers/notes")
+    public String addCustomerNote(@RequestParam String email, @RequestParam(defaultValue = "") String note,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate followUpOn,
+            RedirectAttributes ra) {
+        try {
+            customers.addNote(email, note, followUpOn);
+            ra.addFlashAttribute("success", "Note saved.");
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        ra.addAttribute("email", email);
+        return "redirect:/admin/customers/profile";
+    }
+
+    @PostMapping("/admin/coverage/pin")
+    public String setPinPause(@RequestParam String pincode, @RequestParam boolean paused,
+            @RequestParam(defaultValue = "") String note, RedirectAttributes ra) {
+        try {
+            pinSettings.setPaused(pincode, paused, note);
+            ra.addFlashAttribute("success", (paused ? "Paused deliveries to " : "Resumed deliveries to ") + pincode.trim() + ".");
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/coverage";
+    }
+
     @GetMapping("/admin/payments")
     public String payments(@RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "") String payment, Model model) {
+            @RequestParam(defaultValue = "") String payment,
+            @RequestParam(defaultValue = "ALL") String view,
+            @RequestParam(defaultValue = "") String period,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to,
+            Model model) {
         base(model, "payments");
-        model.addAttribute("ordersPage", orders.searchOrders(page, "", "ALL", payment));
+        if (from == null && to == null && !"all".equals(period)) {
+            from = java.time.LocalDate.now(OrderService.INDIA).minusDays(6);
+        }
+        model.addAttribute("ordersPage", orders.searchOrders(page,
+                new OrderService.OrderFilter("", "EXCEPTIONS".equals(view) ? "EXCEPTIONS" : "ALL", payment, from, to, null, null)));
+        model.addAttribute("summary", metrics.paymentSummary(from, to));
+        model.addAttribute("from", from);
+        model.addAttribute("to", to);
+        model.addAttribute("view", view);
+        model.addAttribute("period", from == null && to == null ? "all" : "");
         model.addAttribute("payment", payment);
         model.addAttribute("paymentStatuses", java.util.List.of("PENDING", "PAID", "FAILED", "REFUNDED"));
         return "admin/payments";

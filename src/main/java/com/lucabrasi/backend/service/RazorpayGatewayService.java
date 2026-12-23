@@ -70,6 +70,28 @@ public class RazorpayGatewayService {
         }
     }
 
+    /** Asks Razorpay for a captured INR payment of exactly this amount on the order. */
+    public java.util.Optional<String> findCapturedPayment(String razorpayOrderId, long expectedAmountPaise) {
+        if (!isConfigured()) throw new IllegalStateException("Razorpay is not configured on this server.");
+        if (razorpayOrderId == null || !razorpayOrderId.matches("order_[A-Za-z0-9]+")) {
+            throw new IllegalArgumentException("This order has no Razorpay order reference.");
+        }
+        try {
+            for (var payment : client().orders.fetchPayments(razorpayOrderId)) {
+                Number amount = payment.get("amount");
+                String id = payment.get("id");
+                if ("captured".equals(payment.get("status")) && amount != null && amount.longValue() == expectedAmountPaise
+                        && "INR".equals(payment.get("currency")) && razorpayOrderId.equals(payment.get("order_id"))
+                        && id != null && id.matches("pay_[A-Za-z0-9]+")) {
+                    return java.util.Optional.of(id);
+                }
+            }
+            return java.util.Optional.empty();
+        } catch (Exception ex) {
+            throw new IllegalStateException("Could not reach Razorpay. Try again later.");
+        }
+    }
+
     private RazorpayClient client() throws com.razorpay.RazorpayException {
         return sdkFactory.create(config.getKeyId(), config.getKeySecret());
     }

@@ -50,6 +50,18 @@ public class OrderService {
     private final CatalogService catalog;
     private final com.lucabrasi.backend.inventory.InventoryService inventory;
     private final org.springframework.transaction.support.TransactionTemplate checkoutTransactions;
+    private ActivityService activity;
+    private OrderEmailService orderEmails;
+    private PinSettingsService pinSettings;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setPinSettings(PinSettingsService pinSettings) { this.pinSettings = pinSettings; }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setOrderEmails(OrderEmailService orderEmails) { this.orderEmails = orderEmails; }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setActivity(ActivityService activity) { this.activity = activity; }
 
     public OrderService(
             CustomerOrderRepository orderRepository,
@@ -193,6 +205,7 @@ public class OrderService {
             }
             var listing=storeCatalog.checkoutListing(line.listingId(),product);
             if(order.getStoreId()!=null&&!order.getStoreId().equals(listing.store.getId())) throw new IllegalArgumentException("Checkout can contain products from only one store.");
+            if(pinSettings!=null&&pinSettings.pausedNote(order.getPincode()).isPresent()) throw new IllegalArgumentException("We are not delivering to PIN " + order.getPincode() + " right now.");
             if(!storeCatalog.serves(listing.store,order.getPincode())) throw new IllegalArgumentException("This store does not deliver to that PIN code.");
             order.setStoreId(listing.store.getId());
             order.setStoreName(listing.store.getName());
@@ -281,8 +294,14 @@ public class OrderService {
                     "Payment signature or capture verification failed.");
         }
 
-        long verifiedAmountPaise = order.getTotalPaise();
-        order = orderRepository.findByRazorpayOrderIdForUpdate(req.razorpayOrderId())
+        return settleRazorpayCapture(req.razorpayOrderId(), req.razorpayPaymentId(), order.getTotalPaise());
+    }
+
+    /** Marks an order paid once Razorpay has confirmed a captured payment of the exact amount. */
+    @Transactional
+    public StorefrontDtos.VerifyPaymentResponse settleRazorpayCapture(String razorpayOrderId, String razorpayPaymentId, long verifiedAmountPaise) {
+        StorefrontDtos.VerifyPaymentRequest req = new StorefrontDtos.VerifyPaymentRequest(razorpayOrderId, razorpayPaymentId, null);
+        CustomerOrder order = orderRepository.findByRazorpayOrderIdForUpdate(req.razorpayOrderId())
                 .orElseThrow(() -> new IllegalArgumentException("Order not found for Razorpay order ID."));
         entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
         if (order.getTotalPaise() != verifiedAmountPaise) {
@@ -299,6 +318,7 @@ public class OrderService {
             orderRepository.save(order);
             couponService.incrementUsage(order.getCouponCode());
             stockService.sync(order);
+            if (orderEmails != null) orderEmails.onChange(order);
         }
         return new StorefrontDtos.VerifyPaymentResponse(true, order.getOrderCode(), "PAID",
                 order.hasStockShortage()?"Payment received. Inventory needs operations review.":"Payment verified & order " + order.getOrderCode() + " confirmed.",order.getInventoryState());
@@ -356,6 +376,7 @@ public class OrderService {
                         orderRepository.save(order);
                         couponService.incrementUsage(order.getCouponCode());
                         stockService.sync(order);
+                        if (orderEmails != null) orderEmails.onChange(order);
                     }
                 });
             } else if ("payment.failed".equalsIgnoreCase(eventType) && !rzpOrderId.isBlank()) {
@@ -429,7 +450,24 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    /** Admin order filters. Dates are whole days in India time; null means no limit. */
+    public record OrderFilter(String query, String status, String payment, java.time.LocalDate from, java.time.LocalDate to,
+                              Long brandPartnerId, Long riderId) {
+        public static OrderFilter of(String query, String status, String payment) {
+            return new OrderFilter(query, status, payment, null, null, null, null);
+        }
+    }
+
+    public static final java.time.ZoneId INDIA = java.time.ZoneId.of("Asia/Kolkata");
+
+    @Transactional(readOnly = true)
     public Page<CustomerOrder> searchOrders(int page, String query, String status, String payment) {
+        return searchOrders(page, OrderFilter.of(query, status, payment));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CustomerOrder> searchOrders(int page, OrderFilter f) {
+        String query = f.query(), status = f.status(), payment = f.payment();
         String text = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         return orderRepository.findAll((root, cq, cb) -> {
             var predicate = cb.conjunction();
@@ -441,7 +479,30 @@ public class OrderService {
                         cb.gt(cb.locate(root.get("customerPhone"), text), 0),
                         cb.gt(cb.locate(root.get("pincode"), text), 0)));
             }
-            if ("PENDING_ACCEPTANCE".equals(status)) {
+            if (f.from() != null) {
+                predicate = cb.and(predicate, cb.greaterThanOrEqualTo(root.get("createdAt"), f.from().atStartOfDay(INDIA).toInstant()));
+            }
+            if (f.to() != null) {
+                predicate = cb.and(predicate, cb.lessThan(root.get("createdAt"), f.to().plusDays(1).atStartOfDay(INDIA).toInstant()));
+            }
+            if (f.brandPartnerId() != null) {
+                predicate = cb.and(predicate, cb.equal(root.get("assignedBrandPartnerId"), f.brandPartnerId()));
+            }
+            if (f.riderId() != null) {
+                predicate = cb.and(predicate, cb.equal(root.get("assignedDeliveryPartnerId"), f.riderId()));
+            }
+            if ("PREPARING".equals(status)) {
+                predicate = cb.and(predicate, cb.equal(root.get("acceptanceStatus"), "ACCEPTED"),
+                        root.get("fulfillmentStatus").in("CONFIRMED", "QUALITY_CHECKED"));
+            } else if ("UNASSIGNED".equals(status)) {
+                predicate = cb.and(predicate, cb.equal(root.get("fulfillmentStatus"), "PACKED"),
+                        cb.isNull(root.get("assignedDeliveryPartnerId")));
+            } else if ("EXCEPTIONS".equals(status)) {
+                predicate = cb.and(predicate, cb.notEqual(root.get("fulfillmentStatus"), "CANCELLED"), cb.or(
+                        cb.equal(root.get("deliveryStatus"), "FAILED_ATTEMPT"),
+                        cb.equal(root.get("paymentStatus"), "FAILED"),
+                        cb.equal(root.get("inventoryState"), "RECOVERY_REQUIRED")));
+            } else if ("PENDING_ACCEPTANCE".equals(status)) {
                 predicate = cb.and(predicate, cb.equal(root.get("acceptanceStatus"), status));
             } else if (List.of("CONFIRMED", "QUALITY_CHECKED", "PACKED", "SHIPPED", "IN_TRANSIT", "DELIVERED", "CANCELLED").contains(status)) {
                 predicate = cb.and(predicate, cb.equal(root.get("fulfillmentStatus"), status));
@@ -476,10 +537,18 @@ public class OrderService {
         }
         order.setCourierName(courierName != null && !courierName.isBlank() ? courierName.trim() : null);
         order.setTrackingNumber(trackingNumber != null && !trackingNumber.isBlank() ? trackingNumber.trim() : null);
+        String before = order.getFulfillmentStatus() + "/" + order.getPaymentStatus();
         order.setTrackingUrl(trackingUrl != null && !trackingUrl.isBlank() ? trackingUrl.trim() : null);
         CustomerOrder saved = orderRepository.save(order);
         stockService.sync(saved);
         stockService.requireDispatchAllocation(saved);
+        if (orderEmails != null) orderEmails.onChange(saved);
+        if (activity != null) {
+            activity.record(ActivityService.ORDER, saved.getOrderCode(), "Fulfillment updated",
+                    before + " → " + saved.getFulfillmentStatus() + "/" + saved.getPaymentStatus()
+                            + (saved.getCourierName() != null ? " · courier " + saved.getCourierName() : "")
+                            + (saved.getTrackingNumber() != null ? " · AWB " + saved.getTrackingNumber() : ""));
+        }
         return saved;
     }
 

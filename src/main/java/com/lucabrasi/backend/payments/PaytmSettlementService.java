@@ -25,6 +25,10 @@ public class PaytmSettlementService {
     private final EntityManager entityManager;
     private final ObjectMapper json;
     private final StockService stock;
+    private com.lucabrasi.backend.service.OrderEmailService orderEmails;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setOrderEmails(com.lucabrasi.backend.service.OrderEmailService orderEmails) { this.orderEmails = orderEmails; }
 
     public PaytmSettlementService(CustomerOrderRepository orders, PaymentEventRepository events,
             CouponService coupons, EntityManager entityManager, ObjectMapper json,
@@ -60,6 +64,7 @@ public class PaytmSettlementService {
         }
         orders.save(order);
         stock.sync(order);
+        if (orderEmails != null) orderEmails.onChange(order);
         try {
             String material = status.orderId() + ":" + status.transactionId() + ":" + status.paymentStatus();
             String id = "paytm:" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

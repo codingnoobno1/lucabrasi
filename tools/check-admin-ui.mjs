@@ -154,7 +154,7 @@ try {
     }
   }
 
-  // Preview-only communication controls never request a sending endpoint.
+  // Templates fill the preview; the fixture has no mail settings, so sending stays off.
   await page.goto(base + "/admin/messages");
   await page
     .getByRole("button", { name: "Dispatch update", exact: true })
@@ -165,7 +165,7 @@ try {
   );
   assert.equal(
     await page
-      .getByRole("button", { name: "Sending provider required" })
+      .getByRole("button", { name: "Email not set up" })
       .isDisabled(),
     true,
   );
