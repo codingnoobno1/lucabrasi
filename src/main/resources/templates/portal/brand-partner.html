@@ -109,12 +109,18 @@
             ></span
             >)
           </h2>
+          <nav class="tabs" aria-label="Order filters">
+            <a th:href="@{/brand-partner(view='ALL')}" th:classappend="${view == 'ALL'} ? 'active'" th:text="'All (' + ${countAll} + ')'"></a
+            ><a th:href="@{/brand-partner(view='PREPARING')}" th:classappend="${view == 'PREPARING'} ? 'active'" th:text="'Preparing (' + ${countPreparing} + ')'"></a
+            ><a th:href="@{/brand-partner(view='READY')}" th:classappend="${view == 'READY'} ? 'active'" th:text="'Ready (' + ${countReady} + ')'"></a>
+          </nav>
           <div class="table-wrap" th:if="${!#lists.isEmpty(orders)}">
             <table class="mobile-records">
               <thead>
                 <tr>
                   <th>Order</th>
                   <th>Customer &amp; PIN</th>
+                  <th>Items</th>
                   <th>Total</th>
                   <th>Fulfillment</th>
                   <th>Delivery Rider</th>
@@ -129,6 +135,9 @@
                       style="color: var(--text-muted)"
                       th:text="${o.city} + ' - ' + ${o.pincode}"
                     ></small>
+                  </td>
+                  <td>
+                    <div th:each="i : ${o.items}" th:text="${i.productName} + ' · ' + ${i.size} + ' · ' + ${i.colour} + ' × ' + ${i.quantity}"></div>
                   </td>
                   <td><strong th:text="'₹' + ${o.totalRupees}"></strong></td>
                   <td>
@@ -215,6 +224,40 @@
               </div>
             </form>
           </details>
+
+          <section class="card" th:if="${statement != null}" id="earnings">
+            <h2>Earnings this cycle</h2>
+            <p>
+              <strong th:text="'₹' + ${#numbers.formatInteger(statementCommission, 1, 'COMMA')}"></strong>
+              estimated commission on orders delivered
+              <span th:text="${#temporals.format(cycle.start, 'dd MMM')} + ' – ' + ${#temporals.format(cycle.end, 'dd MMM')}"></span>,
+              paid on <span th:text="${#temporals.format(cycle.payOn, 'dd MMM')}"></span>. Pending reconciliation by HQ.
+            </p>
+            <div class="table-wrap" th:if="${!#lists.isEmpty(statement)}">
+              <table>
+                <thead><tr><th>Order</th><th>Delivered</th><th>Order value</th><th>Commission</th></tr></thead>
+                <tbody>
+                  <tr th:each="o : ${statement}">
+                    <td th:text="${o.orderCode}"></td>
+                    <td th:text="${#temporals.format(o.deliveredAt, 'dd MMM', 'Asia/Kolkata')}"></td>
+                    <td th:text="'₹' + ${o.totalRupees}"></td>
+                    <td th:text="'₹' + ${o.totalRupees * partner.commissionPercent / 100}"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="muted" th:if="${#lists.isEmpty(statement)}">No deliveries in this cycle yet.</p>
+          </section>
+
+          <section class="card">
+            <h2>Need help?</h2>
+            <p>Contact operations about an order, a pickup or your coverage.</p>
+            <p>
+              <a class="btn" th:if="${store.supportPhone != null}" th:href="'tel:' + ${store.supportPhone}" th:text="'Call ' + ${store.supportPhone}"></a>
+              <a class="btn" th:if="${store.whatsappNumber != null}" th:href="'https://wa.me/' + ${#strings.replace(store.whatsappNumber, '+', '')}" target="_blank" rel="noopener">WhatsApp</a>
+              <a class="btn" th:href="'mailto:' + ${store.email}" th:text="'Email ' + ${store.email}"></a>
+            </p>
+          </section>
 
           <section class="card">
             <h2>My Collab Proposals &amp; Refund Policies</h2>

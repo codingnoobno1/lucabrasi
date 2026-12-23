@@ -110,6 +110,52 @@ public class MessageStudioService {
         return new Result(address, sent);
     }
 
+    public record Draft(long id, String name, String subject, String body, String createdBy, java.time.Instant createdAt) { }
+
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setJdbc(org.springframework.jdbc.core.JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    public List<Draft> drafts() {
+        return jdbc.query("SELECT id,name,subject,body,created_by,created_at FROM message_drafts ORDER BY created_at DESC, id DESC LIMIT 30",
+                (rs, n) -> new Draft(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                        rs.getTimestamp(6).toInstant()));
+    }
+
+    public java.util.Optional<Draft> draft(long id) {
+        return drafts().stream().filter(d -> d.id() == id).findFirst();
+    }
+
+    public void saveDraft(String actor, String name, String subject, String body) {
+        String n = name == null || name.isBlank() ? (subject == null ? "Draft" : subject.strip()) : name.strip();
+        if (subject == null || subject.isBlank() || subject.length() > 200) throw new IllegalArgumentException("Enter a one-line subject of up to 200 characters.");
+        if (body == null || body.isBlank() || body.length() > 5000) throw new IllegalArgumentException("Enter a message of up to 5,000 characters.");
+        jdbc.update("INSERT INTO message_drafts(name,subject,body,created_by) VALUES(?,?,?,?)",
+                n.substring(0, Math.min(120, n.length())), subject.strip(), body.strip(), actor);
+    }
+
+    public void deleteDraft(long id) {
+        jdbc.update("DELETE FROM message_drafts WHERE id=?", id);
+    }
+
+    /** Sends the message to the signed-in staff member, with sample values in every placeholder. */
+    public Result sendTest(String actorEmail, String subject, String body) {
+        if (!mail.isConfigured()) throw new IllegalStateException("Email sending is not set up on this server.");
+        if (subject == null || subject.isBlank() || body == null || body.isBlank()) throw new IllegalArgumentException("Enter a subject and a message to test.");
+        Map<String, String> sample = Map.of("customer_name", "Test Customer", "order_code", "LBI-TEST-0001",
+                "tracking_link", properties.getStorefrontUrl().replaceAll("/+$", "") + "/track-order", "partner_name", "Test Partner");
+        String s = "[TEST] " + fill(subject.strip(), sample);
+        boolean sent = mail.sendPlain(actorEmail, s, fill(body.strip(), sample));
+        MessageLog entry = new MessageLog();
+        entry.setRecipient(actorEmail);
+        entry.setSubject(s.length() > 200 ? s.substring(0, 200) : s);
+        entry.setStatus(sent ? "SENT" : "FAILED");
+        entry.setSentBy(actorEmail);
+        log.save(entry);
+        return new Result(actorEmail, sent);
+    }
+
     /** Replaces {{name}} placeholders; refuses to send any it cannot fill. */
     private static String fill(String text, Map<String, String> values) {
         Matcher m = VARIABLE.matcher(text);

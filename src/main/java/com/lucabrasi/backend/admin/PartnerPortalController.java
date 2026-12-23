@@ -24,10 +24,14 @@ public class PartnerPortalController {
     private final OrderService orderService;
     private final AppProperties properties;
 
+    private final com.lucabrasi.backend.service.StoreSettingsService settings;
+
     public PartnerPortalController(
             PartnerOperationsService partnerOpsService,
             OrderService orderService,
-            AppProperties properties) {
+            AppProperties properties,
+            com.lucabrasi.backend.service.StoreSettingsService settings) {
+        this.settings = settings;
         this.partnerOpsService = partnerOpsService;
         this.orderService = orderService;
         this.properties = properties;
@@ -41,7 +45,8 @@ public class PartnerPortalController {
     // ==================== BRAND PARTNER WEB PORTAL ====================
 
     @GetMapping({"/brand-partner", "/brand-partner/"})
-    public String brandPartnerDashboard(Authentication auth, Model model) {
+    public String brandPartnerDashboard(Authentication auth,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "ALL") String view, Model model) {
         String email = auth.getName();
         boolean admin = isAdmin(auth);
         BrandPartner profile = partnerOpsService.findBrandPartnerByEmail(email).orElse(null);
@@ -55,7 +60,29 @@ public class PartnerPortalController {
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
         model.addAttribute("partner", profile);
         model.addAttribute("metrics", profile != null ? partnerOpsService.buildBrandPartnerMetrics(profile) : null);
-        model.addAttribute("orders", orders);
+        long preparing = orders.stream().filter(o -> java.util.List.of("CONFIRMED", "QUALITY_CHECKED").contains(o.getFulfillmentStatus())).count();
+        long ready = orders.stream().filter(o -> "PACKED".equals(o.getFulfillmentStatus())).count();
+        model.addAttribute("countAll", orders.size());
+        model.addAttribute("countPreparing", preparing);
+        model.addAttribute("countReady", ready);
+        model.addAttribute("view", view);
+        model.addAttribute("orders", orders.stream().filter(o -> switch (view) {
+            case "PREPARING" -> java.util.List.of("CONFIRMED", "QUALITY_CHECKED").contains(o.getFulfillmentStatus());
+            case "READY" -> "PACKED".equals(o.getFulfillmentStatus());
+            default -> true;
+        }).toList());
+        var cycle = PartnerOperationsService.SettlementCycle.current();
+        model.addAttribute("cycle", cycle);
+        if (profile != null) {
+            var start = cycle.start().atStartOfDay(OrderService.INDIA).toInstant();
+            var end = cycle.end().plusDays(1).atStartOfDay(OrderService.INDIA).toInstant();
+            var statement = orders.stream().filter(o -> o.getDeliveredAt() != null && !o.getDeliveredAt().isBefore(start)
+                    && o.getDeliveredAt().isBefore(end) && !"CANCELLED".equals(o.getFulfillmentStatus())).toList();
+            int pct = profile.getCommissionPercent() == null ? 0 : profile.getCommissionPercent();
+            model.addAttribute("statement", statement);
+            model.addAttribute("statementCommission", statement.stream().mapToLong(o -> o.getTotalRupees() * pct / 100).sum());
+        }
+        model.addAttribute("store", settings.get());
         model.addAttribute("myCollabs", profile != null
                 ? partnerOpsService.listCollabRequestsByEmail(profile.getEmail())
                 : (admin ? partnerOpsService.listCollabRequests() : List.of()));

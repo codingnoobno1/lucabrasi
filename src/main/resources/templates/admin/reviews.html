@@ -30,17 +30,29 @@
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
         <nav class="tabs" aria-label="Review visibility">
           <a
-            th:href="@{/admin/reviews(q=${q})}"
+            th:href="@{/admin/reviews(visibility='ALL',q=${q},rating=${rating})}"
             th:classappend="${visibility == 'ALL'} ? 'active'"
-            >All reviews</a
-          ><a
-            th:href="@{/admin/reviews(visibility='PUBLISHED',q=${q})}"
+            >All <span class="badge" th:classappend="${'ALL' == 'REPORTED' and counts.all > 0} ? 'badge-danger'" th:text="${counts.all}">0</span></a
+          >
+          <a
+            th:href="@{/admin/reviews(visibility='AWAITING',q=${q},rating=${rating})}"
+            th:classappend="${visibility == 'AWAITING'} ? 'active'"
+            >Awaiting review <span class="badge" th:classappend="${'AWAITING' == 'REPORTED' and counts.awaiting > 0} ? 'badge-danger'" th:text="${counts.awaiting}">0</span></a
+          >
+          <a
+            th:href="@{/admin/reviews(visibility='PUBLISHED',q=${q},rating=${rating})}"
             th:classappend="${visibility == 'PUBLISHED'} ? 'active'"
-            >Published</a
-          ><a
-            th:href="@{/admin/reviews(visibility='HIDDEN',q=${q})}"
+            >Published <span class="badge" th:classappend="${'PUBLISHED' == 'REPORTED' and counts.published > 0} ? 'badge-danger'" th:text="${counts.published}">0</span></a
+          >
+          <a
+            th:href="@{/admin/reviews(visibility='HIDDEN',q=${q},rating=${rating})}"
             th:classappend="${visibility == 'HIDDEN'} ? 'active'"
-            >Hidden</a
+            >Hidden <span class="badge" th:classappend="${'HIDDEN' == 'REPORTED' and counts.hidden > 0} ? 'badge-danger'" th:text="${counts.hidden}">0</span></a
+          >
+          <a
+            th:href="@{/admin/reviews(visibility='REPORTED',q=${q},rating=${rating})}"
+            th:classappend="${visibility == 'REPORTED'} ? 'active'"
+            >Reported <span class="badge" th:classappend="${'REPORTED' == 'REPORTED' and counts.reported > 0} ? 'badge-danger'" th:text="${counts.reported}">0</span></a
           >
         </nav>
         <section class="card">
@@ -55,6 +67,11 @@
                 name="q"
                 th:value="${q}"
                 placeholder="Product, reviewer or review text" /></label
+            ><label class="field"
+              >Rating<select name="rating">
+                <option value="">Any rating</option>
+                <option th:each="n : ${#numbers.sequence(5, 1, -1)}" th:value="${n}" th:text="${n} + ' stars'" th:selected="${rating == n}"></option>
+              </select></label
             ><button class="btn btn-primary" type="submit">
               Search reviews</button
             ><a class="btn" th:href="@{/admin/reviews}">Reset</a>
@@ -109,18 +126,21 @@
                       th:classappend="${r.approved} ? 'badge-ok' : 'badge-warn'"
                       th:text="${r.approved} ? 'Published' : 'Hidden'"
                     ></span>
+                    <span class="badge badge-gold" th:if="${r.moderatedAt == null}">New</span>
+                    <span class="badge badge-danger" th:if="${r.reportCount > 0}" th:text="'Reported ×' + ${r.reportCount}"></span>
+                    <small class="muted" style="display: block" th:if="${r.reportCount > 0}" th:text="'Reason: ' + ${r.lastReportReason}"></small>
+                    <small class="muted" style="display: block" th:if="${r.moderationNote != null}" th:text="'Note: ' + ${r.moderationNote}"></small>
                   </td>
                   <td>
-                    <div class="review-actions">
-                      <form
-                        th:action="@{'/admin/reviews/' + ${r.id} + '/toggle'}"
-                        method="post"
-                      >
-                        <button
-                          type="submit"
-                          class="btn btn-sm"
-                          th:text="${r.approved} ? 'Hide review' : 'Publish review'"
-                        ></button>
+                    <div class="review-actions" style="min-width: 230px">
+                      <form th:action="@{'/admin/reviews/' + ${r.id} + '/moderate'}" method="post" style="display: grid; gap: 6px">
+                        <input type="text" name="note" maxlength="300" placeholder="Moderation reason (optional)" aria-label="Moderation reason" />
+                        <div class="inline-form">
+                          <button type="submit" name="publish" value="true" class="btn btn-sm btn-primary"
+                            th:text="${r.approved and r.moderatedAt != null} ? 'Keep published' : 'Publish'"></button>
+                          <button type="submit" name="publish" value="false" class="btn btn-sm"
+                            th:text="${!r.approved} ? 'Keep hidden' : 'Hide'"></button>
+                        </div>
                       </form>
                       <details class="danger-menu">
                         <summary>More</summary>
@@ -159,12 +179,12 @@
               <a
                 class="btn btn-sm"
                 th:if="${reviewsPage.hasPrevious()}"
-                th:href="@{/admin/reviews(page=${reviewsPage.number - 1},q=${q},visibility=${visibility})}"
+                th:href="@{/admin/reviews(page=${reviewsPage.number - 1},q=${q},visibility=${visibility},rating=${rating})}"
                 >Previous</a
               ><a
                 class="btn btn-sm"
                 th:if="${reviewsPage.hasNext()}"
-                th:href="@{/admin/reviews(page=${reviewsPage.number + 1},q=${q},visibility=${visibility})}"
+                th:href="@{/admin/reviews(page=${reviewsPage.number + 1},q=${q},visibility=${visibility},rating=${rating})}"
                 >Next</a
               >
             </div>

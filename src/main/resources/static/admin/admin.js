@@ -215,4 +215,18 @@ document.addEventListener("DOMContentLoaded", () => {
     message.addEventListener("input", update);
     update();
   }
+  const discount = document.querySelector("[data-discount-preview]");
+  if (discount) {
+    const mrp = document.querySelector('input[name="mrp"]');
+    const price = document.querySelector('input[name="price"]');
+    const show = () => {
+      const m = Number(mrp.value), p = Number(price.value);
+      discount.textContent = m > 0 && p > 0
+        ? p > m ? "Selling price is above MRP" : Math.round(((m - p) / m) * 1000) / 10 + "% off MRP"
+        : "";
+    };
+    mrp.addEventListener("input", show);
+    price.addEventListener("input", show);
+    show();
+  }
 });

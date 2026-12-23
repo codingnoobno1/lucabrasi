@@ -62,6 +62,7 @@ public class AdminWorkspaceController {
             model.addAttribute("brandPartners", brands);
             model.addAttribute("deliveryPartners", riders);
             model.addAttribute("riderBlocks", partners.cashLimitBlocks(order, riders));
+            model.addAttribute("workloads", partners.riderWorkloads());
             model.addAttribute("currentRiderEligible", riders.stream()
                     .anyMatch(p -> p.getId().equals(order.getAssignedDeliveryPartnerId())));
             model.addAttribute("currentBrandEligible", brands.stream()
@@ -151,6 +152,7 @@ public class AdminWorkspaceController {
         model.addAttribute("from", from);
         model.addAttribute("to", to);
         model.addAttribute("view", view);
+        model.addAttribute("settlements", partners.recentSettlements(null));
         model.addAttribute("period", from == null && to == null ? "all" : "");
         model.addAttribute("payment", payment);
         model.addAttribute("paymentStatuses", java.util.List.of("PENDING", "PAID", "FAILED", "REFUNDED"));
@@ -158,13 +160,53 @@ public class AdminWorkspaceController {
     }
 
     @GetMapping("/admin/messages")
-    public String messages(@RequestParam(defaultValue = "") String orderCode, Model model) {
+    public String messages(@RequestParam(defaultValue = "") String orderCode,
+            @RequestParam(required = false) Long draft, Model model) {
         base(model, "messages");
+        model.addAttribute("drafts", messages.drafts());
+        if (draft != null) messages.draft(draft).ifPresent(d -> {
+            model.addAttribute("draftSubject", d.subject());
+            model.addAttribute("draftBody", d.body());
+        });
         model.addAttribute("mailConfigured", messages.isConfigured());
         model.addAttribute("messageLog", messages.recent());
         model.addAttribute("orderCode", orderCode);
         model.addAttribute("hourlyLimit", MessageStudioService.MAX_SENT_PER_HOUR);
         return "admin/messages";
+    }
+
+    @PostMapping("/admin/messages/drafts")
+    public String saveDraft(@RequestParam(defaultValue = "") String name, @RequestParam(defaultValue = "") String subject,
+            @RequestParam(defaultValue = "") String body, java.security.Principal principal, RedirectAttributes ra) {
+        try {
+            messages.saveDraft(principal.getName(), name, subject, body);
+            ra.addFlashAttribute("success", "Draft saved.");
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/messages";
+    }
+
+    @PostMapping("/admin/messages/drafts/{id}/delete")
+    public String deleteDraft(@org.springframework.web.bind.annotation.PathVariable long id, RedirectAttributes ra) {
+        messages.deleteDraft(id);
+        ra.addFlashAttribute("success", "Draft deleted.");
+        return "redirect:/admin/messages";
+    }
+
+    @PostMapping("/admin/messages/test")
+    public String sendTest(@RequestParam(defaultValue = "") String subject, @RequestParam(defaultValue = "") String body,
+            java.security.Principal principal, RedirectAttributes ra) {
+        try {
+            var r = messages.sendTest(principal.getName(), subject, body);
+            ra.addFlashAttribute(r.sent() ? "success" : "error", r.sent() ? "Test email sent to " + r.recipient() + "."
+                    : "Test email to " + r.recipient() + " could not be sent.");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        ra.addFlashAttribute("draftSubject", subject);
+        ra.addFlashAttribute("draftBody", body);
+        return "redirect:/admin/messages";
     }
 
     @PostMapping("/admin/messages/send")

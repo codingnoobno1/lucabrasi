@@ -14,6 +14,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/admin")
 public class AdminPartnersAndPoliciesController {
     private final com.lucabrasi.backend.service.ActivityService activity;
+    private com.lucabrasi.backend.service.PinSettingsService pinSettings;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setPinSettings(com.lucabrasi.backend.service.PinSettingsService pinSettings) { this.pinSettings = pinSettings; }
 
     private static final List<String> BRAND_TIERS = List.of("STARTER_35K", "PREFERRED_60K", "DISTRIBUTOR_150K", "BRAND_COLLAB");
     private static final List<String> VEHICLE_TYPES = List.of("BIKE", "VAN", "COURIER_HUB");
@@ -45,6 +49,14 @@ public class AdminPartnersAndPoliciesController {
         if (edit != null) model.addAttribute("editPartner", partnerOpsService.listBrandPartners().stream()
                 .filter(p -> p.getId().equals(edit)).findFirst().orElse(null));
         model.addAttribute("activity", activity.recent(com.lucabrasi.backend.service.ActivityService.BRAND_PARTNER));
+        var all = partnerOpsService.listBrandPartners();
+        model.addAttribute("performance", partnerOpsService.partnerPerformance());
+        model.addAttribute("cycle", PartnerOperationsService.SettlementCycle.current());
+        model.addAttribute("countApproved", all.stream().filter(p -> "APPROVED".equals(p.getStatus())).count());
+        model.addAttribute("countSuspended", all.stream().filter(p -> "SUSPENDED".equals(p.getStatus())).count());
+        model.addAttribute("countAwaiting", all.stream().filter(p -> !"APPROVED".equals(p.getStatus()) && !"SUSPENDED".equals(p.getStatus())).count());
+        if (pinSettings != null) model.addAttribute("coverageGaps", pinSettings.directory(partnerOpsService).stream()
+                .filter(r -> r.orders() > 0 && r.hubs().isEmpty() && r.riders().isEmpty() && !r.paused()).count());
         model.addAttribute("activePage", "brand-partners");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
         model.addAttribute("partners", partnerOpsService.listBrandPartners());
@@ -98,6 +110,14 @@ public class AdminPartnersAndPoliciesController {
         if (edit != null) model.addAttribute("editPartner", partnerOpsService.listDeliveryPartners().stream()
                 .filter(p -> p.getId().equals(edit)).findFirst().orElse(null));
         model.addAttribute("activity", activity.recent(com.lucabrasi.backend.service.ActivityService.RIDER));
+        var riders = partnerOpsService.listDeliveryPartners();
+        var load = partnerOpsService.riderWorkloads();
+        model.addAttribute("workloads", load);
+        model.addAttribute("settlements", partnerOpsService.recentSettlements(null));
+        model.addAttribute("ridersActive", riders.stream().filter(r -> Boolean.TRUE.equals(r.getActive())).count());
+        model.addAttribute("ridersPaused", riders.stream().filter(r -> !Boolean.TRUE.equals(r.getActive())).count());
+        model.addAttribute("ridersBusy", riders.stream().filter(r -> load.getOrDefault(r.getId(), 0L) > 0).count());
+        model.addAttribute("cashAwaiting", riders.stream().mapToLong(r -> r.getCodCollectedRupees() == null ? 0 : r.getCodCollectedRupees()).sum());
         model.addAttribute("activePage", "delivery-partners");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
         model.addAttribute("partners", partnerOpsService.listDeliveryPartners());
@@ -118,11 +138,13 @@ public class AdminPartnersAndPoliciesController {
             @RequestParam(required = false) Boolean active,
             @RequestParam(required = false) String notes,
             @RequestParam(required = false) String portalPassword,
+            @RequestParam(defaultValue = "5") int maxActiveOrders,
             RedirectAttributes ra) {
         try {
             var saved = partnerOpsService.saveDeliveryPartner(
                     id, fullName, email, phone, vehicleType, hubCity,
                     serviceablePincodes, codLimitRupees, active, notes, portalPassword);
+            saved = partnerOpsService.setRiderCapacity(saved.getId(), maxActiveOrders);
             String loginHint = (portalPassword != null && !portalPassword.isBlank())
                     ? " Rider login active at /admin/login (redirects to /delivery-partner)." : "";
             ra.addFlashAttribute("success", "Saved Delivery Partner " + saved.getFullName() + " (" + saved.getPartnerCode() + ")." + loginHint);
@@ -140,9 +162,14 @@ public class AdminPartnersAndPoliciesController {
     }
 
     @PostMapping("/delivery-partners/{id}/settle-cod")
-    public String settleDeliveryCod(@PathVariable Long id, RedirectAttributes ra) {
-        var saved = partnerOpsService.settleDeliveryPartnerCod(id);
-        ra.addFlashAttribute("success", "Settled COD cash-in-hand balance to ₹0 for " + saved.getFullName() + ".");
+    public String settleDeliveryCod(@PathVariable Long id, @RequestParam(required = false) Integer amountRupees,
+            @RequestParam(required = false) String note, RedirectAttributes ra) {
+        try {
+            var saved = partnerOpsService.settleDeliveryPartnerCod(id, amountRupees, note);
+            ra.addFlashAttribute("success", "Recorded cash from " + saved.getFullName() + ". Still held: ₹" + saved.getCodCollectedRupees() + ".");
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
         return "redirect:/admin/delivery-partners";
     }
 

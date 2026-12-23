@@ -130,10 +130,16 @@
             class="section-label"
             th:text="${ordersPage.totalElements} + ' matching orders'"
           ></p>
+          <form id="bulk-accept" th:action="@{/admin/orders/bulk-accept}" method="post" class="inline-form"
+                th:if="${!ordersPage.empty}" data-confirm="Accept all selected orders?">
+            <button type="submit" class="btn btn-sm">Accept selected</button>
+            <small class="muted">Tick orders awaiting acceptance below.</small>
+          </form>
           <div class="table-wrap" th:if="${!ordersPage.empty}">
             <table class="mobile-records">
               <thead>
                 <tr>
+                  <th><span class="sr-only">Select</span></th>
                   <th>Order</th>
                   <th>Customer</th>
                   <th>Destination</th>
@@ -145,6 +151,10 @@
               </thead>
               <tbody>
                 <tr th:each="o : ${orders}">
+                  <td>
+                    <input type="checkbox" name="ids" form="bulk-accept" th:value="${o.id}"
+                      th:if="${o.acceptanceStatus == 'PENDING_ACCEPTANCE'}" th:attr="aria-label='Select ' + ${o.orderCode}" />
+                  </td>
                   <td>
                     <a
                       th:href="@{'/admin/orders/' + ${o.id}}"

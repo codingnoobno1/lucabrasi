@@ -39,6 +39,12 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public Page<ProductReview> searchForAdmin(int page, String query, String visibility) {
+        return searchForAdmin(page, query, visibility, null);
+    }
+
+    /** visibility: ALL, AWAITING (not yet looked at), PUBLISHED, HIDDEN or REPORTED; rating 1-5 or null. */
+    @Transactional(readOnly = true)
+    public Page<ProductReview> searchForAdmin(int page, String query, String visibility, Integer rating) {
         String text = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
         return reviewRepository.findAll((root, cq, cb) -> {
             var predicate = cb.conjunction();
@@ -51,6 +57,9 @@ public class ReviewService {
             }
             if ("PUBLISHED".equals(visibility)) predicate = cb.and(predicate, cb.isTrue(root.get("approved")));
             if ("HIDDEN".equals(visibility)) predicate = cb.and(predicate, cb.isFalse(root.get("approved")));
+            if ("AWAITING".equals(visibility)) predicate = cb.and(predicate, cb.isNull(root.get("moderatedAt")));
+            if ("REPORTED".equals(visibility)) predicate = cb.and(predicate, cb.gt(root.get("reportCount"), 0));
+            if (rating != null && rating >= 1 && rating <= 5) predicate = cb.and(predicate, cb.equal(root.get("rating"), rating));
             return predicate;
         }, PageRequest.of(Math.max(0, page), 25,
                 org.springframework.data.domain.Sort.by("createdAt", "id").descending()));
@@ -75,11 +84,57 @@ public class ReviewService {
         return saved;
     }
 
+    public record TabCounts(long all, long awaiting, long published, long hidden, long reported) { }
+
+    @Transactional(readOnly = true)
+    public TabCounts tabCounts() {
+        var all = reviewRepository.findAll();
+        return new TabCounts(all.size(), all.stream().filter(x -> x.getModeratedAt() == null).count(),
+                all.stream().filter(x -> Boolean.TRUE.equals(x.getApproved())).count(),
+                all.stream().filter(x -> !Boolean.TRUE.equals(x.getApproved())).count(),
+                all.stream().filter(x -> x.getReportCount() > 0).count());
+    }
+
+    /** Publishes or hides a review, marks it reviewed and clears its reports. */
+    @Transactional
+    public ProductReview moderate(Long reviewId, boolean publish, String note) {
+        ProductReview review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new IllegalArgumentException("Review not found."));
+        String clean = note == null || note.isBlank() ? null : note.strip().substring(0, Math.min(300, note.strip().length()));
+        review.setApproved(publish);
+        review.setModeratedAt(java.time.Instant.now());
+        review.setModerationNote(clean);
+        review.setReportCount(0);
+        reviewRepository.save(review);
+        recalculateRating(review.getProduct());
+        if (activity != null) activity.record("REVIEW", String.valueOf(review.getId()), publish ? "Published" : "Hidden",
+                review.getProduct().getName() + " · " + review.getRating() + "★" + (clean == null ? "" : " · " + clean));
+        return review;
+    }
+
+    /** A shopper flags a published review. It stays visible until staff decide. */
+    @Transactional
+    public void report(String slug, Long reviewId, String reason) {
+        ProductReview review = reviewRepository.findById(reviewId)
+                .filter(x -> x.getProduct().getSlug().equalsIgnoreCase(slug) && Boolean.TRUE.equals(x.getApproved()))
+                .orElseThrow(() -> new IllegalArgumentException("Review not found."));
+        String clean = reason == null || reason.isBlank() ? "No reason given" : reason.strip().substring(0, Math.min(300, reason.strip().length()));
+        review.setReportCount(Math.min(1000, review.getReportCount() + 1));
+        review.setLastReportReason(clean);
+        reviewRepository.save(review);
+    }
+
+    private ActivityService activity;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setActivity(ActivityService activity) { this.activity = activity; }
+
     @Transactional
     public void toggleApproval(Long reviewId) {
         ProductReview review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new IllegalArgumentException("Review not found."));
         review.setApproved(!Boolean.TRUE.equals(review.getApproved()));
+        review.setModeratedAt(java.time.Instant.now());
         reviewRepository.save(review);
         recalculateRating(review.getProduct());
     }

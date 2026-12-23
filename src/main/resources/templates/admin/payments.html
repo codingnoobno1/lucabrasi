@@ -28,7 +28,8 @@
         <nav class="tabs" aria-label="Payment sections">
           <a class="active" th:href="@{/admin/payments}">Transactions</a
           ><a th:href="@{/admin/refunds}">Refunds &amp; policies</a
-          ><a th:href="@{/admin/coupons}">Dealer coupons</a>
+          ><a th:href="@{/admin/coupons}">Dealer coupons</a
+          ><a href="#cash-settlements">Cash settlements</a>
         </nav>
         <nav class="tabs" aria-label="Payment states">
           <a
@@ -163,6 +164,24 @@
               >
             </div>
           </nav>
+        </section>
+        <section class="card" id="cash-settlements">
+          <h2>Cash settlements</h2>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(settlements)}">
+            <table>
+              <thead><tr><th>When</th><th>Rider</th><th>Handed over</th><th>Still held</th><th>Recorded by</th></tr></thead>
+              <tbody>
+                <tr th:each="s : ${settlements}">
+                  <td th:text="${#temporals.format(s.at, 'dd MMM, HH:mm', 'Asia/Kolkata')}"></td>
+                  <td th:text="${s.riderName}"></td>
+                  <td th:text="'₹' + ${s.amountRupees}"></td>
+                  <td th:text="'₹' + ${s.remainingRupees}"></td>
+                  <td th:text="${s.settledBy}"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" th:if="${#lists.isEmpty(settlements)}">No cash settlements recorded yet. Record them from Delivery partners.</p>
         </section>
       </main>
     </div>

@@ -111,16 +111,16 @@ The audit report in the storefront repo (`docs/reff/AUDIT_REPORT.md`) has the pe
 
 | Screen | Still missing |
 |---|---|
-| Overview | Date picker for any day, coverage map, "Create order" for phone orders |
-| Orders | Bulk selection, side-panel view |
-| Dispatch | Rider availability and live load, route map, saving a draft assignment |
-| Brand partners | Performance tab, documents, settlement statements, emailed invitations |
-| Delivery partners | Live capacity, cash settlement history (settling still just resets to zero) |
+| Overview | Coverage map, "Create order" for phone orders |
+| Orders | Side-panel view (details open on their own page) |
+| Dispatch | Live rider availability and location, route map, saving a draft assignment |
+| Brand partners | Detail panel, documents, emailed invitations |
+| Delivery partners | Live availability (capacity and workload are set by staff) |
 | PIN coverage | Map, per-PIN cash-on-delivery setting, assignment-rule editor with impact preview |
 | Customers | Shared inbox, call logging, segments, SMS and WhatsApp consent |
-| Message studio | Drafts, test send, formatted (HTML) emails, SMS and WhatsApp |
-| Product editor | Required-content checklist, preview, drag and drop, media library |
-| Payments | Reconciliation against provider settlement reports, cash settlement tab |
-| Reviews | Awaiting and Reported tabs, rating and date filters, moderation reason, reporting by customers |
-| Partner workspace | Items per order, due times, earnings statement, contact operations |
+| Message studio | Formatted (HTML) emails, insert-variable buttons, SMS and WhatsApp |
+| Product editor | Drag and drop upload, shared media library |
+| Payments | Reconciliation against provider settlement reports |
+| Reviews | Showing each review's change history on the page (it is recorded) |
+| Partner workspace | Due times per order |
 | Rider screens | Now an API (section 2); the phone app itself is phase 1 above |

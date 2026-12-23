@@ -130,6 +130,27 @@ public class AdminOrderController {
         return "redirect:/admin/orders/" + id;
     }
 
+    @PostMapping("/bulk-accept")
+    public String bulkAccept(@RequestParam(required = false) List<Long> ids, Principal principal, RedirectAttributes ra) {
+        if (ids == null || ids.isEmpty()) {
+            ra.addFlashAttribute("error", "Tick at least one order to accept.");
+            return "redirect:/admin/orders?status=PENDING_ACCEPTANCE";
+        }
+        int accepted = 0;
+        List<String> failed = new java.util.ArrayList<>();
+        for (Long id : ids.stream().distinct().limit(100).toList()) {
+            try {
+                partnerOpsService.acceptOrder(id, principal != null ? principal.getName() : "admin");
+                accepted++;
+            } catch (RuntimeException ex) {
+                failed.add(id + ": " + ex.getMessage());
+            }
+        }
+        ra.addFlashAttribute(failed.isEmpty() ? "success" : "error", "Accepted " + accepted + " orders."
+                + (failed.isEmpty() ? "" : " Not accepted: " + String.join("; ", failed)));
+        return "redirect:/admin/orders?status=PENDING_ACCEPTANCE";
+    }
+
     @PostMapping("/{id}/payment/recheck")
     public String recheckPayment(@PathVariable Long id, RedirectAttributes ra) {
         try {

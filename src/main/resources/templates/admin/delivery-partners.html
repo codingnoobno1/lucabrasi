@@ -113,6 +113,11 @@
                   placeholder="135, 133, 134"
               /></label>
               <label class="field"
+                >Open stops at a time (capacity)
+                <input type="number" name="maxActiveOrders" min="1" max="50"
+                  th:value="${editPartner != null ? editPartner.maxActiveOrders : 5}"
+              /></label>
+              <label class="field"
                 >COD Cash-in-Hand Limit (₹)
                 <input
                   type="number"
@@ -148,6 +153,12 @@
           </form>
         </details>
 
+        <section class="kpi-grid four">
+          <div class="kpi"><span>Available</span><strong th:text="${ridersActive}"></strong><small>Active riders</small></div>
+          <div class="kpi"><span>With open stops</span><strong th:text="${ridersBusy}"></strong><small>Assigned and not yet delivered</small></div>
+          <div class="kpi"><span>Paused</span><strong th:text="${ridersPaused}"></strong><small>Temporarily unavailable</small></div>
+          <div class="kpi"><span>Cash awaiting settlement</span><strong th:text="'₹' + ${#numbers.formatInteger(cashAwaiting, 1, 'COMMA')}"></strong><small>Held by riders</small></div>
+        </section>
         <section class="card">
           <h2>Rider directory</h2>
           <div class="toolbar">
@@ -174,6 +185,7 @@
                   <th>Hub &amp; PIN Zones</th>
                   <th>Vehicle</th>
                   <th>Deliveries</th>
+                  <th>Workload</th>
                   <th>COD Cash / Limit</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -201,6 +213,12 @@
                   <td th:text="${dp.vehicleType}"></td>
                   <td>
                     <strong th:text="${dp.deliveriesCompleted}">0</strong>
+                  </td>
+                  <td th:with="open=${workloads[dp.id] ?: 0}">
+                    <a th:href="@{/admin/orders(rider=${dp.id})}" th:text="${open} + ' / ' + ${dp.maxActiveOrders} + ' stops'"></a>
+                    <div style="height: 6px; background: var(--border-subtle, #e5e9f2); border-radius: 3px; margin-top: 4px; min-width: 80px">
+                      <div th:style="'height: 6px; border-radius: 3px; background: ' + (${open >= dp.maxActiveOrders} ? '#c0392b' : '#2f5fd0') + '; width: ' + ${open * 100 / dp.maxActiveOrders > 100 ? 100 : open * 100 / dp.maxActiveOrders} + '%'"></div>
+                    </div>
                   </td>
                   <td>
                     <strong th:text="'₹' + ${dp.codCollectedRupees}">₹0</strong>
@@ -235,8 +253,10 @@
                       th:action="@{'/admin/delivery-partners/' + ${dp.id} + '/settle-cod'}"
                       method="post"
                       style="display: inline"
-                      th:attr="data-confirm='Confirm ₹' + ${dp.codCollectedRupees} + ' cash was handed over by ' + ${dp.fullName} + '?'"
+                      th:attr="data-confirm='Record cash handed over by ' + ${dp.fullName} + '?'"
                     >
+                      <input type="number" name="amountRupees" min="1" th:max="${dp.codCollectedRupees}" th:value="${dp.codCollectedRupees}"
+                        aria-label="Amount handed over" style="width: 90px" />
                       <button type="submit" class="btn btn-primary btn-sm">
                         Settle COD
                       </button>
@@ -252,6 +272,25 @@
           >
             No delivery partners onboarded yet.
           </p>
+        </section>
+        <section class="card">
+          <h2>Cash settlements</h2>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(settlements)}">
+            <table>
+              <thead><tr><th>When</th><th>Rider</th><th>Handed over</th><th>Still held</th><th>Recorded by</th><th>Note</th></tr></thead>
+              <tbody>
+                <tr th:each="s : ${settlements}">
+                  <td th:text="${#temporals.format(s.at, 'dd MMM, HH:mm', 'Asia/Kolkata')}"></td>
+                  <td th:text="${s.riderName}"></td>
+                  <td th:text="'₹' + ${s.amountRupees}"></td>
+                  <td th:text="'₹' + ${s.remainingRupees}"></td>
+                  <td th:text="${s.settledBy}"></td>
+                  <td th:text="${s.note ?: '-'}"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" th:if="${#lists.isEmpty(settlements)}">No cash settlements recorded yet.</p>
         </section>
         <section class="card" th:if="${activity != null}">
           <h2>Recent rider changes</h2>

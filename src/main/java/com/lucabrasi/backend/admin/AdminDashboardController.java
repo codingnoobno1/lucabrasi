@@ -57,7 +57,9 @@ public class AdminDashboardController {
     }
 
     @GetMapping({"", "/"})
-    public String dashboard(Model model) {
+    public String dashboard(@org.springframework.web.bind.annotation.RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate day,
+            Model model) {
         long revenueRupees = orderRepository.sumPaidRevenuePaise() / 100L;
         var stageCounts = orderRepository.countFulfillmentStages().stream().collect(Collectors.toMap(
                 CustomerOrderRepository.FulfillmentCount::getStatus, CustomerOrderRepository.FulfillmentCount::getTotal));
@@ -90,7 +92,11 @@ public class AdminDashboardController {
         model.addAttribute("lowStockProducts", productRepository.findByStockQuantityLessThanEqualOrderByStockQuantityAsc(15));
         model.addAttribute("razorpayConfigured", properties.getRazorpay().isConfigured());
         model.addAttribute("paymentConfigured", properties.getRazorpay().isConfigured() || properties.getPaytm().isConfigured());
-        if (metrics != null) model.addAttribute("ops", metrics.overview());
+        java.time.LocalDate today = java.time.LocalDate.now(com.lucabrasi.backend.service.OrderService.INDIA);
+        java.time.LocalDate shown = day == null || day.isAfter(today) ? today : day;
+        model.addAttribute("day", shown);
+        model.addAttribute("isToday", shown.equals(today));
+        if (metrics != null) model.addAttribute("ops", metrics.overview(shown));
         if (activity != null) model.addAttribute("latestActivity", activity.latest());
         return "admin/dashboard";
     }

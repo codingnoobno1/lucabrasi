@@ -47,6 +47,10 @@ public class PartnerOperationsService {
     private com.lucabrasi.backend.mobile.MobileTokenService mobileTokens;
     private OrderEmailService orderEmails;
     private PinSettingsService pinSettings;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setJdbc(org.springframework.jdbc.core.JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     @org.springframework.beans.factory.annotation.Autowired
     void setPinSettings(PinSettingsService pinSettings) { this.pinSettings = pinSettings; }
@@ -229,13 +233,78 @@ public class PartnerOperationsService {
 
     @Transactional
     public DeliveryPartner settleDeliveryPartnerCod(Long id) {
+        return settleDeliveryPartnerCod(id, null, null);
+    }
+
+    /** Records cash a rider handed over. Amount null means everything they hold. */
+    @Transactional
+    public DeliveryPartner settleDeliveryPartnerCod(Long id, Integer amountRupees, String note) {
         DeliveryPartner dp = deliveryPartnerRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Delivery partner not found: " + id));
-        int settled = dp.getCodCollectedRupees() == null ? 0 : dp.getCodCollectedRupees();
-        dp.setCodCollectedRupees(0);
+        int held = dp.getCodCollectedRupees() == null ? 0 : dp.getCodCollectedRupees();
+        int settled = amountRupees == null ? held : amountRupees;
+        if (settled <= 0 || settled > held) {
+            throw new IllegalArgumentException("Enter an amount between ₹1 and the ₹" + held + " this rider holds.");
+        }
+        dp.setCodCollectedRupees(held - settled);
         DeliveryPartner saved = deliveryPartnerRepository.save(dp);
-        activity.record(ActivityService.RIDER, saved.getPartnerCode(), "Cash settled", "₹" + settled + " handed over");
+        String cleanNote = note == null || note.isBlank() ? null : note.strip().substring(0, Math.min(300, note.strip().length()));
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        jdbc.update("INSERT INTO cod_settlements(rider_id,rider_name,amount_rupees,remaining_rupees,note,settled_by) VALUES(?,?,?,?,?,?)",
+                saved.getId(), saved.getFullName(), settled, held - settled, cleanNote, auth == null ? "system" : auth.getName());
+        activity.record(ActivityService.RIDER, saved.getPartnerCode(), "Cash settled",
+                "₹" + settled + " handed over · ₹" + (held - settled) + " still held" + (cleanNote == null ? "" : " · " + cleanNote));
         return saved;
+    }
+
+    /** Commission is paid twice a month: orders delivered 1st-15th are paid on the 16th, the rest on the 1st. */
+    public record SettlementCycle(LocalDate start, LocalDate end, LocalDate payOn) {
+        public static SettlementCycle current() {
+            LocalDate today = LocalDate.now(OrderService.INDIA);
+            if (today.getDayOfMonth() <= 15) {
+                return new SettlementCycle(today.withDayOfMonth(1), today.withDayOfMonth(15), today.withDayOfMonth(16));
+            }
+            return new SettlementCycle(today.withDayOfMonth(16), today.withDayOfMonth(today.lengthOfMonth()),
+                    today.plusMonths(1).withDayOfMonth(1));
+        }
+    }
+
+    public record PartnerPerformance(long orders30, long delivered30, long value30Rupees, long cycleDelivered,
+                                     long cycleValueRupees, long commissionDueRupees) { }
+
+    /** Per brand partner: last 30 days and the current settlement cycle. */
+    @Transactional(readOnly = true)
+    public Map<Long, PartnerPerformance> partnerPerformance() {
+        SettlementCycle cycle = SettlementCycle.current();
+        java.sql.Timestamp d30 = java.sql.Timestamp.from(Instant.now().minus(java.time.Duration.ofDays(30)));
+        java.sql.Timestamp cs = java.sql.Timestamp.from(cycle.start().atStartOfDay(OrderService.INDIA).toInstant());
+        java.sql.Timestamp ce = java.sql.Timestamp.from(cycle.end().plusDays(1).atStartOfDay(OrderService.INDIA).toInstant());
+        Map<Long, PartnerPerformance> out = new HashMap<>();
+        for (BrandPartner bp : brandPartnerRepository.findAllByOrderByCreatedAtDesc()) {
+            var row = jdbc.queryForMap("SELECT "
+                    + "COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END),0) AS o30, "
+                    + "COALESCE(SUM(CASE WHEN created_at >= ? AND delivery_status='DELIVERED' THEN 1 ELSE 0 END),0) AS d30, "
+                    + "COALESCE(SUM(CASE WHEN created_at >= ? THEN total_paise ELSE 0 END),0) AS v30, "
+                    + "COALESCE(SUM(CASE WHEN delivered_at >= ? AND delivered_at < ? THEN 1 ELSE 0 END),0) AS cd, "
+                    + "COALESCE(SUM(CASE WHEN delivered_at >= ? AND delivered_at < ? THEN total_paise ELSE 0 END),0) AS cv "
+                    + "FROM customer_orders WHERE assigned_brand_partner_id=? AND fulfillment_status<>'CANCELLED'",
+                    d30, d30, d30, cs, ce, cs, ce, bp.getId());
+            long cycleValue = ((Number) row.get("cv")).longValue() / 100;
+            int pct = bp.getCommissionPercent() == null ? 0 : bp.getCommissionPercent();
+            out.put(bp.getId(), new PartnerPerformance(((Number) row.get("o30")).longValue(), ((Number) row.get("d30")).longValue(),
+                    ((Number) row.get("v30")).longValue() / 100, ((Number) row.get("cd")).longValue(), cycleValue, cycleValue * pct / 100));
+        }
+        return out;
+    }
+
+    public record CashSettlement(String riderName, int amountRupees, int remainingRupees, String note, String settledBy, Instant at) { }
+
+    @Transactional(readOnly = true)
+    public List<CashSettlement> recentSettlements(Long riderId) {
+        return jdbc.query("SELECT rider_name,amount_rupees,remaining_rupees,note,settled_by,created_at FROM cod_settlements"
+                        + (riderId == null ? "" : " WHERE rider_id=" + riderId.longValue()) + " ORDER BY created_at DESC, id DESC LIMIT 30",
+                (rs, n) -> new CashSettlement(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getString(4), rs.getString(5),
+                        rs.getTimestamp(6).toInstant()));
     }
 
     // ==================== ORDER ACCEPTANCE & PARTNER DISPATCH ====================
@@ -310,6 +379,39 @@ public class PartnerOperationsService {
         return refundRequestRepository.save(rr);
     }
 
+    /** Open stops per rider: assigned, not delivered and not cancelled. */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> riderWorkloads() {
+        Map<Long, Long> load = new HashMap<>();
+        for (DeliveryPartner dp : deliveryPartnerRepository.findAllByOrderByCreatedAtDesc()) {
+            load.put(dp.getId(), orderRepository.findByAssignedDeliveryPartnerIdOrderByCreatedAtDesc(dp.getId()).stream()
+                    .filter(o -> !isClosed(o)).count());
+        }
+        return load;
+    }
+
+    @Transactional
+    public DeliveryPartner setRiderCapacity(Long id, int maxActiveOrders) {
+        DeliveryPartner dp = deliveryPartnerRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Delivery partner not found: " + id));
+        int clean = Math.max(1, Math.min(50, maxActiveOrders));
+        if (!Objects.equals(dp.getMaxActiveOrders(), clean)) {
+            dp.setMaxActiveOrders(clean);
+            activity.record(ActivityService.RIDER, dp.getPartnerCode(), "Capacity changed", clean + " open stops at a time");
+        }
+        return deliveryPartnerRepository.save(dp);
+    }
+
+    /** Null when this rider can take the order; otherwise why not (capacity, then cash). */
+    @Transactional(readOnly = true)
+    public String assignmentBlock(CustomerOrder order, DeliveryPartner dp) {
+        long open = orderRepository.findByAssignedDeliveryPartnerIdOrderByCreatedAtDesc(dp.getId()).stream()
+                .filter(o -> !o.getId().equals(order.getId()) && !isClosed(o)).count();
+        int max = dp.getMaxActiveOrders() == null ? 5 : dp.getMaxActiveOrders();
+        if (open >= max) return "Full: " + open + " of " + max + " open stops";
+        return cashLimitBlock(order, dp);
+    }
+
     /** Unpaid orders put cash in the rider's hands. Null when this rider can take the order. */
     @Transactional(readOnly = true)
     public String cashLimitBlock(CustomerOrder order, DeliveryPartner dp) {
@@ -329,7 +431,7 @@ public class PartnerOperationsService {
     @Transactional(readOnly = true)
     public Map<Long, String> cashLimitBlocks(CustomerOrder order, List<DeliveryPartner> riders) {
         Map<Long, String> blocks = new HashMap<>();
-        riders.forEach(r -> { String b = cashLimitBlock(order, r); if (b != null) blocks.put(r.getId(), b); });
+        riders.forEach(r -> { String b = assignmentBlock(order, r); if (b != null) blocks.put(r.getId(), b); });
         return blocks;
     }
 
@@ -349,10 +451,10 @@ public class PartnerOperationsService {
                     .orElseThrow(() -> new IllegalArgumentException("Delivery partner not found: " + deliveryPartnerId));
             boolean changedRider = !Objects.equals(order.getAssignedDeliveryPartnerId(), deliveryPartnerId);
             if (changedRider) {
-                String block = cashLimitBlock(order, dp);
+                String block = assignmentBlock(order, dp);
                 if (block != null) {
-                    throw new IllegalArgumentException(dp.getFullName() + " can't take this unpaid order. " + block
-                            + ". Settle their cash or choose another rider.");
+                    throw new IllegalArgumentException(dp.getFullName() + " can't take this order. " + block
+                            + ". Choose another rider" + (block.startsWith("Cash") ? " or settle their cash." : " or raise their capacity."));
                 }
             }
             order.setAssignedDeliveryPartnerId(dp.getId());

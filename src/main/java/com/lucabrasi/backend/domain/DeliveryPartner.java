@@ -44,6 +44,9 @@ public class DeliveryPartner {
     @Column(name = "deliveries_completed", nullable = false)
     private Integer deliveriesCompleted = 0;
 
+    @Column(name = "max_active_orders", nullable = false)
+    private Integer maxActiveOrders = 5;
+
     @Column(columnDefinition = "TEXT")
     private String notes;
 
@@ -87,6 +90,8 @@ public class DeliveryPartner {
     public void setCodLimitRupees(Integer codLimitRupees) { this.codLimitRupees = codLimitRupees; }
     public Integer getCodCollectedRupees() { return codCollectedRupees; }
     public void setCodCollectedRupees(Integer codCollectedRupees) { this.codCollectedRupees = codCollectedRupees; }
+    public Integer getMaxActiveOrders() { return maxActiveOrders; }
+    public void setMaxActiveOrders(Integer maxActiveOrders) { this.maxActiveOrders = maxActiveOrders; }
     public Integer getDeliveriesCompleted() { return deliveriesCompleted; }
     public void setDeliveriesCompleted(Integer deliveriesCompleted) { this.deliveriesCompleted = deliveriesCompleted; }
     public String getNotes() { return notes; }

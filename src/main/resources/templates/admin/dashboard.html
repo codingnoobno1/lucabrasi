@@ -59,15 +59,20 @@
             >Exceptions →</a
           >
         </section>
+        <form class="toolbar" th:action="@{/admin}" method="get" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" aria-label="Choose a day">
+          <label class="field">Day<input type="date" name="day" th:value="${day}" th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" /></label>
+          <button class="btn" type="submit">Show</button>
+          <a class="btn" th:unless="${isToday}" th:href="@{/admin}">Today</a>
+        </form>
         <section class="kpi-grid four" th:if="${ops != null}" sec:authorize="hasAnyRole('ADMIN','OPERATIONS')" aria-label="Today">
           <div class="kpi">
-            <span>Revenue today</span
+            <span th:text="${isToday} ? 'Revenue today' : 'Revenue ' + ${#temporals.format(day, 'dd MMM')}">Revenue today</span
             ><strong th:text="'₹' + ${#numbers.formatInteger(ops.revenueToday, 1, 'COMMA')}"></strong
-            ><small th:text="'Yesterday ₹' + ${#numbers.formatInteger(ops.revenueYesterday, 1, 'COMMA')}"></small>
+            ><small th:text="'Day before ₹' + ${#numbers.formatInteger(ops.revenueYesterday, 1, 'COMMA')}"></small>
           </div>
           <div class="kpi">
-            <span>Orders today</span><strong th:text="${ops.ordersToday}"></strong
-            ><small th:text="'Yesterday ' + ${ops.ordersYesterday}"></small>
+            <span th:text="${isToday} ? 'Orders today' : 'Orders ' + ${#temporals.format(day, 'dd MMM')}">Orders today</span><strong th:text="${ops.ordersToday}"></strong
+            ><small th:text="'Day before ' + ${ops.ordersYesterday}"></small>
           </div>
           <div class="kpi">
             <span>Delivery success</span

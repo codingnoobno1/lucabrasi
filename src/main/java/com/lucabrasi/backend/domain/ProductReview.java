@@ -39,6 +39,27 @@ public class ProductReview {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "moderated_at")
+    private Instant moderatedAt;
+
+    @Column(name = "moderation_note", length = 300)
+    private String moderationNote;
+
+    @Column(name = "report_count", nullable = false)
+    private Integer reportCount = 0;
+
+    @Column(name = "last_report_reason", length = 300)
+    private String lastReportReason;
+
+    public Instant getModeratedAt() { return moderatedAt; }
+    public void setModeratedAt(Instant moderatedAt) { this.moderatedAt = moderatedAt; }
+    public String getModerationNote() { return moderationNote; }
+    public void setModerationNote(String moderationNote) { this.moderationNote = moderationNote; }
+    public int getReportCount() { return reportCount == null ? 0 : reportCount; }
+    public void setReportCount(int reportCount) { this.reportCount = reportCount; }
+    public String getLastReportReason() { return lastReportReason; }
+    public void setLastReportReason(String lastReportReason) { this.lastReportReason = lastReportReason; }
+
     public Long getId() { return id; }
     public Product getProduct() { return product; }
     public void setProduct(Product product) { this.product = product; }

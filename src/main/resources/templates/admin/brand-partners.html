@@ -172,6 +172,13 @@
           </form>
         </details>
 
+        <section class="kpi-grid four">
+          <div class="kpi"><span>Approved</span><strong th:text="${countApproved}"></strong><small>Active partners</small></div>
+          <div class="kpi"><span>Awaiting review</span><strong th:text="${countAwaiting}"></strong><small><a th:href="@{/admin/enquiries}">Applications in Enquiries →</a></small></div>
+          <div class="kpi"><span>Coverage gaps</span><strong th:text="${coverageGaps ?: 0}"></strong><small><a th:href="@{/admin/coverage}">PINs with orders but no hub or rider →</a></small></div>
+          <div class="kpi"><span>Next settlement</span><strong th:text="${#temporals.format(cycle.payOn, 'dd MMM')}"></strong>
+            <small th:text="'For orders delivered ' + ${#temporals.format(cycle.start, 'dd MMM')} + ' – ' + ${#temporals.format(cycle.end, 'dd MMM')}"></small></div>
+        </section>
         <section class="card">
           <h2>Partner directory</h2>
           <div class="toolbar">
@@ -198,6 +205,8 @@
                   <th>Contact</th>
                   <th>Location &amp; PINs</th>
                   <th>Tier &amp; Coupon</th>
+                  <th>Last 30 days</th>
+                  <th>Commission due</th>
                   <th>Status</th>
                   <th>Action</th>
                 </tr>
@@ -231,6 +240,14 @@
                       style="display: block; margin-top: 4px"
                       th:text="(${bp.couponCode ?: 'No coupon'}) + ' · ' + ${bp.commissionPercent} + '% comm.'"
                     ></small>
+                  </td>
+                  <td th:with="perf=${performance[bp.id]}">
+                    <a th:href="@{/admin/orders(partner=${bp.id})}" th:text="${perf.orders30} + ' orders · ' + ${perf.delivered30} + ' delivered'"></a>
+                    <small style="display: block" th:text="'₹' + ${#numbers.formatInteger(perf.value30Rupees, 1, 'COMMA')}"></small>
+                  </td>
+                  <td th:with="perf=${performance[bp.id]}">
+                    <strong th:text="'₹' + ${#numbers.formatInteger(perf.commissionDueRupees, 1, 'COMMA')}"></strong>
+                    <small style="display: block" th:text="${perf.cycleDelivered} + ' delivered this cycle'"></small>
                   </td>
                   <td>
                     <span

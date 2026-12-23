@@ -130,6 +130,11 @@
                 emailed, up to
                 <span th:text="${hourlyLimit}">50</span> emails an hour.
               </p>
+              <label class="field">Draft name (for Save draft)<input type="text" name="name" maxlength="120" placeholder="e.g. Diwali delivery delay" /></label>
+              <div class="inline-form">
+                <button class="btn" type="submit" th:formaction="@{/admin/messages/drafts}">Save draft</button>
+                <button class="btn" type="submit" th:formaction="@{/admin/messages/test}" th:disabled="${!mailConfigured}">Send test to me</button>
+              </div>
               <button
                 class="btn btn-primary"
                 type="submit"
@@ -144,6 +149,28 @@
             <p class="section-label">Placeholders are filled when sent</p>
           </section>
         </div>
+        <section class="card">
+          <h2>Drafts</h2>
+          <div class="table-wrap" th:if="${!#lists.isEmpty(drafts)}">
+            <table>
+              <thead><tr><th>Name</th><th>Subject</th><th>Saved</th><th></th></tr></thead>
+              <tbody>
+                <tr th:each="d : ${drafts}">
+                  <td th:text="${d.name}"></td>
+                  <td th:text="${d.subject}"></td>
+                  <td th:text="${#temporals.format(d.createdAt, 'dd MMM, HH:mm', 'Asia/Kolkata')} + ' · ' + ${d.createdBy}"></td>
+                  <td class="inline-form">
+                    <a class="btn btn-sm" th:href="@{/admin/messages(draft=${d.id})}">Use</a>
+                    <form th:action="@{'/admin/messages/drafts/' + ${d.id} + '/delete'}" method="post" data-confirm="Delete this draft?">
+                      <button type="submit" class="btn btn-sm">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" th:if="${#lists.isEmpty(drafts)}">No drafts saved yet.</p>
+        </section>
         <section class="card">
           <h2>Recent emails</h2>
           <div class="table-wrap" th:if="${!#lists.isEmpty(messageLog)}">

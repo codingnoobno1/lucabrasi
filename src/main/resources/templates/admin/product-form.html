@@ -31,6 +31,27 @@
         <div th:replace="~{admin/fragments/layout :: flashes}"></div>
         <p>Choose the store's catalog below. Shared catalog products use the same stock pool across stores.</p>
 
+        <section class="card" th:if="${product.id != null}" aria-label="Required content">
+          <div class="card-head">
+            <h2>Required content</h2>
+            <a class="btn" th:href="${storefrontUrl} + '/product/' + ${product.slug}" target="_blank" rel="noopener">Preview on storefront ↗</a>
+          </div>
+          <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 6px"
+              th:with="hasImage=${product.primaryImageUrl != null and !#strings.isEmpty(product.primaryImageUrl)},
+                       hasSizes=${product.sizesJson != null and #strings.length(#strings.trim(product.sizesJson)) > 2},
+                       hasColours=${product.coloursJson != null and #strings.length(#strings.trim(product.coloursJson)) > 2},
+                       missingAlt=${mediaItems != null and !#lists.isEmpty(mediaItems.?[altText == null or #strings.isEmpty(altText)])}">
+            <li th:text="(${!#strings.isEmpty(product.name)} ? '✓ ' : '✗ ') + 'Product name'"></li>
+            <li th:text="(${product.category != null} ? '✓ ' : '✗ ') + 'Category'"></li>
+            <li th:text="(${product.mrp != null and product.price != null and product.price <= product.mrp} ? '✓ ' : '✗ ') + 'MRP and selling price (selling price not above MRP)'"></li>
+            <li th:text="(${hasImage} ? '✓ ' : '✗ ') + 'At least 1 product image'"></li>
+            <li th:text="(${hasSizes} ? '✓ ' : '✗ ') + 'At least 1 size'"></li>
+            <li th:text="(${hasColours} ? '✓ ' : '✗ ') + 'At least 1 colour'"></li>
+            <li th:text="(${!missingAlt} ? '✓ ' : '✗ ') + 'Alt text on every photo and video'"></li>
+            <li th:text="(${product.active == null or product.active} ? '✓ Live on storefront' : '• Hidden from storefront (draft)')"></li>
+          </ul>
+        </section>
+
         <section class="card">
           <h2>Product Details</h2>
           <form
@@ -91,7 +112,7 @@
                   min="1"
                   required
                   th:value="${product.price}"
-              /></label>
+              /><small class="muted" data-discount-preview aria-live="polite"></small></label>
               <label class="field"
                 >Offer Title
                 <input

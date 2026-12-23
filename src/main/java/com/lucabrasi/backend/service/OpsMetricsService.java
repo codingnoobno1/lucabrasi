@@ -76,7 +76,13 @@ public class OpsMetricsService {
 
     @Transactional(readOnly = true)
     public Overview overview() {
-        LocalDate today = LocalDate.now(OrderService.INDIA);
+        return overview(LocalDate.now(OrderService.INDIA));
+    }
+
+    /** Figures for one day compared with the day before. */
+    @Transactional(readOnly = true)
+    public Overview overview(LocalDate day) {
+        LocalDate today = day == null ? LocalDate.now(OrderService.INDIA) : day;
         Timestamp t0 = dayStart(today), y0 = dayStart(today.minusDays(1)), t1 = dayStart(today.plusDays(1));
         long revToday = rupees("SELECT COALESCE(SUM(total_paise),0) FROM customer_orders WHERE payment_status='PAID' AND created_at>=? AND created_at<?", t0, t1);
         long revYesterday = rupees("SELECT COALESCE(SUM(total_paise),0) FROM customer_orders WHERE payment_status='PAID' AND created_at>=? AND created_at<?", y0, t0);
@@ -86,8 +92,8 @@ public class OpsMetricsService {
         long delivered = count("delivery_status='DELIVERED' AND delivered_at >= ?", d30);
         long failed = count("delivery_status='FAILED_ATTEMPT' AND updated_at >= ?", d30);
         Integer success = delivered + failed == 0 ? null : (int) Math.round(100.0 * delivered / (delivered + failed));
-        Timestamp day = Timestamp.from(Instant.now().minus(Duration.ofHours(24)));
-        long delayed = count("fulfillment_status IN ('PACKED','SHIPPED','IN_TRANSIT') AND updated_at < ?", day);
+        Timestamp dayAgo = Timestamp.from(Instant.now().minus(Duration.ofHours(24)));
+        long delayed = count("fulfillment_status IN ('PACKED','SHIPPED','IN_TRANSIT') AND updated_at < ?", dayAgo);
         long pinRules = 0;
         for (String rules : jdbc.queryForList("SELECT serviceable_pincodes FROM delivery_partners WHERE active=TRUE "
                 + "UNION ALL SELECT serviceable_pincodes FROM brand_partners WHERE status='APPROVED'", String.class)) {

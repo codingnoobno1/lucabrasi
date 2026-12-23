@@ -32,6 +32,14 @@
             th:classappend="${status == 'PACKED'} ? 'active'"
             >Ready to dispatch</a
           ><a
+            th:href="@{/admin/dispatch(status='UNASSIGNED')}"
+            th:classappend="${status == 'UNASSIGNED'} ? 'active'"
+            >Unassigned</a
+          ><a
+            th:href="@{/admin/dispatch(status='EXCEPTIONS')}"
+            th:classappend="${status == 'EXCEPTIONS'} ? 'active'"
+            >Exceptions</a
+          ><a
             th:href="@{/admin/dispatch(status='SHIPPED')}"
             th:classappend="${status == 'SHIPPED'} ? 'active'"
             >Shipped</a
@@ -195,7 +203,7 @@
                     th:value="${p.id}"
                     th:selected="${selectedOrder.assignedDeliveryPartnerId == p.id}"
                     th:disabled="${riderBlocks[p.id] != null and selectedOrder.assignedDeliveryPartnerId != p.id}"
-                    th:text="${p.fullName} + ' · ' + ${p.hubCity} + (${riderBlocks[p.id] != null} ? ' · ' + ${riderBlocks[p.id]} : '')"
+                    th:text="${p.fullName} + ' · ' + ${p.hubCity} + ' · ' + (${workloads[p.id] ?: 0}) + '/' + ${p.maxActiveOrders} + ' stops' + (${riderBlocks[p.id] != null} ? ' · ' + ${riderBlocks[p.id]} : '')"
                   ></option></select
               ></label>
               <p class="muted" th:if="${#lists.isEmpty(deliveryPartners)}">

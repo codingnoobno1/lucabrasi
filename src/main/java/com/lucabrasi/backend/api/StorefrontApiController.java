@@ -128,6 +128,16 @@ public class StorefrontApiController {
                 .toList();
     }
 
+    public record ReportReviewRequest(@jakarta.validation.constraints.Size(max = 300) String reason) { }
+
+    @PostMapping("/products/{slug}/reviews/{id}/report")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public java.util.Map<String, String> reportReview(@PathVariable String slug, @PathVariable Long id,
+            @Valid @RequestBody(required = false) ReportReviewRequest req) {
+        reviewService.report(slug, id, req == null ? null : req.reason());
+        return java.util.Map.of("status", "Thanks. Our team will look at this review.");
+    }
+
     @PostMapping("/products/{slug}/reviews")
     @ResponseStatus(HttpStatus.CREATED)
     public StorefrontDtos.ReviewDto createReview(

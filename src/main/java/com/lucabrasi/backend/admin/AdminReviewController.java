@@ -22,10 +22,13 @@ public class AdminReviewController {
     @GetMapping
     public String listReviews(@RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "") String q,
-            @RequestParam(defaultValue = "ALL") String visibility, Model model) {
+            @RequestParam(defaultValue = "ALL") String visibility,
+            @RequestParam(required = false) Integer rating, Model model) {
         model.addAttribute("activePage", "reviews");
         model.addAttribute("storefrontUrl", properties.getStorefrontUrl());
-        var reviewsPage = reviewService.searchForAdmin(page, q, visibility);
+        var reviewsPage = reviewService.searchForAdmin(page, q, visibility, rating);
+        model.addAttribute("rating", rating);
+        model.addAttribute("counts", reviewService.tabCounts());
         model.addAttribute("q", q);
         model.addAttribute("visibility", visibility);
         model.addAttribute("reviewsPage", reviewsPage);
@@ -37,6 +40,14 @@ public class AdminReviewController {
     public String toggleApproval(@PathVariable Long id, RedirectAttributes ra) {
         reviewService.toggleApproval(id);
         ra.addFlashAttribute("success", "Updated review visibility.");
+        return "redirect:/admin/reviews";
+    }
+
+    @PostMapping("/{id}/moderate")
+    public String moderate(@PathVariable Long id, @RequestParam boolean publish,
+            @RequestParam(required = false) String note, RedirectAttributes ra) {
+        var r = reviewService.moderate(id, publish, note);
+        ra.addFlashAttribute("success", (publish ? "Published" : "Hid") + " the review by " + r.getReviewerName() + ".");
         return "redirect:/admin/reviews";
     }
 
